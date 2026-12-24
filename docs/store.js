@@ -86,6 +86,12 @@ export async function clear(id) {
   lines.delete(id);
   meta = m;
 }
+/** 획이 들어 있는, 또는 가장 가까운 칸의 번호 */
+export function cellOf(q, cells) {
+  const b = bbox(q), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+  const d = cells.map(([cx, cy, cw, ch]) => Math.max(0, Math.abs(x - cx - cw / 2) - cw / 2) + Math.max(0, Math.abs(y - cy - ch / 2) - ch / 2));
+  return d.indexOf(Math.min(...d));
+}
 /** 새로 쓴 줄을 나눠서 저장한다. 문장은 사람이 확인하기 전까지 폰트에 쓰지 않는다. */
 export async function write(id, strokes, w, h, cells) {
   const { text, kind } = BY.get(id), ln = { id, text, kind, w, h };
@@ -97,11 +103,7 @@ export async function write(id, strokes, w, h, cells) {
   }
   const st = tidy(strokes, cells[0][3] * .5);
   if (!st.length) throw Error('쓴 글씨가 없습니다.');
-  const lab = st.map(q => {
-    const b = bbox(q), x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
-    const d = cells.map(([cx, cy, cw, ch]) => Math.max(0, Math.abs(x - cx - cw / 2) - cw / 2) + Math.max(0, Math.abs(y - cy - ch / 2) - ch / 2));
-    return [d.indexOf(Math.min(...d)), 1];
-  });
+  const lab = st.map(q => [cellOf(q, cells), 1]);
   return putLine({ ...ln, atoms: st.map(q => q.map(p => p.map(v => Math.round(v * 100) / 100))), src: st.map((_, i) => i), lab, cells, ok: new Set(lab.map(l => l[0])).size === cells.length });
 }
 /** 나눈 결과를 고친다. ok면 확인을 마친 것으로 한다. seen은 방금 고친 글자. */
