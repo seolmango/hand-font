@@ -1,0 +1,6 @@
+numpy
+opencv-python
+fonttools
+pymupdf
+flask
+uharfbuzz

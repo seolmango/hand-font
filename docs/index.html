@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 손글씨 폰트</title>
+<meta name="description" content="태블릿에 문장을 쓰면 내 손글씨 폰트를 만들어 줍니다. 쓴 글씨는 이 기기에만 저장됩니다.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff">
+<style>
+:root{--ink:#1d2433;--sub:#5b6577;--line:#d5dee9;--rule:#e6edf5;--bg:#f3f6f9;--paper:#fff;--pen:#1f4fbf;--warn:#a8430f;
+--i:#d63c28;--m:#186cc4;--f:#228a46}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{background:var(--paper);border-bottom:1px solid var(--line);padding:0 28px;display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:14px 0}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;padding:16px 12px 13px;border-bottom:3px solid transparent;color:var(--sub);border-radius:0}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--pen);font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:28px}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:62ch}.sub{color:var(--sub)}
+button,.btn,select,input[type=text]{font:inherit;color:inherit;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:8px 14px;text-decoration:none;display:inline-block;cursor:pointer}
+input[type=text]{cursor:text}
+button:hover,.btn:hover{border-color:#9fb1c8}
+.main{background:var(--pen);border-color:var(--pen);color:#fff}
+.main:hover{background:#183f9b}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.key span{margin-right:14px}.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+.try{font:40px/1.6 mine;border:1px solid var(--line);border-radius:6px;width:100%;height:220px}
+progress{width:260px;accent-color:var(--pen)}
+dialog{border:1px solid var(--line);border-radius:10px;padding:22px;color:inherit;max-width:min(640px,94vw)}
+dialog::backdrop{background:rgba(20,30,50,.45)}
+canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;cursor:crosshair;display:block;margin:12px 0}
+.brush button{padding:10px 14px}.brush button[aria-pressed=true]{box-shadow:0 0 0 2px currentColor;font-weight:700}
+@media(max-width:860px){main{padding:18px}header{padding:0 18px;gap:8px}}
+.strip{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 18px}
+.strip button{min-width:38px;padding:6px 0;font-size:13px;color:var(--sub)}
+.strip button.done{background:#e3ecfb;border-color:#b9cdf0;color:var(--ink)}
+.strip button.check{border-color:var(--warn);color:var(--warn)}
+.strip button[aria-current=true]{outline:2px solid var(--pen);outline-offset:1px}
+.strip span{flex-basis:100%;font-size:13px;color:var(--sub);margin-top:4px}
+#prompt{font-size:28px;font-weight:700;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
+#hint{min-height:1.6em;margin-bottom:10px}
+#pad{width:100%;max-width:none;margin:0 0 12px;background:var(--paper);border-radius:8px;-webkit-user-select:none;user-select:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.chips button{padding:6px 12px;font-size:18px}
+.chips button.flag{border-color:var(--warn);color:var(--warn)}
+.big{padding:12px 22px;font-size:16px}
+#ze canvas{width:min(560px,84vw)}
+.opt{display:grid;grid-template-columns:auto 200px;gap:10px 16px;align-items:center;margin:18px 0;justify-content:start}
+.opt input[type=range]{width:200px;accent-color:var(--pen)}
+.info{display:grid;justify-content:start;grid-template-columns:max-content minmax(0,420px);gap:8px 16px;align-items:center;margin:0 0 12px}
+</style>
+<header><h1>내 손글씨</h1>
+<nav role="tablist">
+<button role="tab" data-t="pen">쓰기</button><button role="tab" data-t="font">폰트</button><button role="tab" data-t="keep">보관</button>
+</nav></header>
+<main>
+<section id="pen">
+<div id="prompt"></div><p class="sub" id="hint" aria-live="polite"></p>
+<canvas id="pad" aria-label="글씨 쓰는 곳"></canvas>
+<div class="chips" id="chips"></div>
+<div class="row" id="bar"></div>
+<div class="strip" id="strip" style="margin:30px 0 0"></div>
+</section>
+<section id="font" hidden>
+<h2>폰트 만들기</h2>
+<p id="ready"></p>
+<div class="opt"><label for="width">펜 굵기</label><input type="range" id="width" min="24" max="80" step="2" value="46">
+<label for="paper" id="paperl">종이에 쓴 글씨도 함께 쓰기</label><input type="checkbox" id="paper" checked style="justify-self:start;width:18px;height:18px"></div>
+<h2 style="font-size:17px">폰트 정보</h2>
+<div class="info"><label for="i-name">폰트 이름</label><input type="text" id="i-name" maxlength="30">
+<label for="i-name_en">영문 이름</label><input type="text" id="i-name_en" maxlength="30">
+<label for="i-version">버전</label><input type="text" id="i-version" maxlength="7" inputmode="decimal">
+<label for="i-designer">만든 사람</label><input type="text" id="i-designer" maxlength="100" placeholder="선택">
+<label for="i-copyright">저작권</label><input type="text" id="i-copyright" maxlength="300" placeholder="선택">
+<label for="i-license">사용 조건</label><input type="text" id="i-license" maxlength="1000" placeholder="선택">
+<label for="i-description">설명</label><input type="text" id="i-description" maxlength="1000" placeholder="선택"></div>
+<p class="sub">글꼴 목록에는 폰트 이름이 나오고, 한글 이름을 못 읽는 앱에서는 영문 이름이 나옵니다. 적은 정보는 TTF 파일을 받은 사람도 볼 수 있습니다.</p>
+<div class="row"><button class="main big" id="build">폰트 만들기</button><progress id="prog" max="1" hidden></progress><button class="big" id="ttf" hidden>TTF 저장</button></div>
+<p class="sub" id="finfo" style="margin:14px 0" aria-live="polite"></p>
+<div id="trybox" hidden><div class="row" style="margin-bottom:8px"><label for="tsize">미리보기 크기</label><input type="range" id="tsize" min="16" max="90" value="40" style="accent-color:var(--pen)"></div>
+<textarea class="try" id="try" aria-label="폰트 미리 써 보기" spellcheck="false">여기에 직접 써 보세요. 안녕 안녕 안녕
+Hello 123 (가나다) 50%!</textarea>
+<p class="sub">글자마다 모양이 최대 3벌씩 번갈아 나오고, 이어 쓴 말은 이어진 채로 나옵니다. Word에서는 글꼴 창의 고급 탭에서 ‘문맥에 맞는 대체 사용’과 표준 합자를 켜야 보입니다.</p></div></section>
+<section id="keep" hidden>
+<h2>쓴 글씨 보관</h2>
+<p>쓴 글씨는 이 기기의 이 브라우저에만 있고 어디로도 보내지 않습니다. 인터넷 사용 기록을 지우거나 오래 열지 않으면 브라우저가 지울 수도 있으니, 다 쓰면 파일로 내보내 두세요.</p>
+<p id="kinfo"></p>
+<div class="row"><button class="main big" id="export">파일로 내보내기</button><button class="big" id="import">파일 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+<p class="sub" id="kmsg" style="margin:14px 0" aria-live="polite"></p>
+<h2 style="font-size:17px;margin-top:30px">다른 기기나 종이에 쓴 글씨</h2>
+<p>다른 기기에서 내보낸 파일을 불러오면 이어서 쓸 수 있습니다. PC 프로그램에서 내보낸 종이 글씨도 같은 방법으로 불러옵니다.</p>
+<h2 style="font-size:17px;margin-top:30px">모두 지우기</h2>
+<p>이 브라우저에 있는 글씨와 폰트를 모두 지웁니다. 되돌릴 수 없습니다.</p>
+<button id="wipe">모두 지우기</button>
+</section>
+</main>
+<dialog id="ze"><h2 id="zt"></h2><p class="sub" id="zh" aria-live="polite"></p>
+<div class="row brush" id="zb"></div><canvas id="zc" aria-label="글자 고치기"></canvas>
+<div class="row" id="zf"></div></dialog>
+<noscript>이 사이트는 자바스크립트가 필요합니다.</noscript>
+<script type="module" src="app.js"></script>
+</html>

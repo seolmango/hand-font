@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 손글씨</title>
+<style>
+:root{--ink:#1d2433;--sub:#5b6577;--line:#d5dee9;--rule:#e6edf5;--bg:#f3f6f9;--paper:#fff;--pen:#1f4fbf;--warn:#a8430f;
+--i:#d63c28;--m:#186cc4;--f:#228a46}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{background:var(--paper);border-bottom:1px solid var(--line);padding:0 28px;display:flex;gap:32px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:14px 0}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;padding:16px 12px 13px;border-bottom:3px solid transparent;color:var(--sub);border-radius:0}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--pen);font-weight:700}
+main{max-width:1240px;margin:0 auto;padding:28px}
+h2{font-size:20px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:62ch}.sub{color:var(--sub)}
+button,.btn,select,input[type=text]{font:inherit;color:inherit;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:8px 14px;text-decoration:none;display:inline-block;cursor:pointer}
+input[type=text]{cursor:text}
+button:hover,.btn:hover{border-color:#9fb1c8}
+.main{background:var(--pen);border-color:var(--pen);color:#fff}
+.main:hover{background:#183f9b}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.drop{border:2px dashed #a9bacf;border-radius:8px;background:var(--paper);padding:40px 20px;text-align:center;cursor:pointer;display:block}
+.drop.over{border-color:var(--pen);background:#eef3fd}
+.log{list-style:none;padding:0;margin:14px 0 0}.log li{padding:4px 0}.bad{color:var(--warn)}
+.cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:16px}
+.cell{padding:4px 6px;text-align:left;position:relative}
+.cell img{width:100%;display:block;aspect-ratio:191/184}
+.cell .c{font-size:12px;color:var(--sub);line-height:1.3}
+.cell.flag{border-color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+.cell.off img{opacity:.15}.cell.none{background:none;border-style:dashed;cursor:default}
+.cell .blank{aspect-ratio:191/184}
+.key span{margin-right:14px}.key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+.try{font:40px/1.6 mine;border:1px solid var(--line);border-radius:6px;width:100%;height:220px}
+progress{width:260px;accent-color:var(--pen)}
+dialog{border:1px solid var(--line);border-radius:10px;padding:22px;color:inherit;max-width:min(640px,94vw)}
+dialog::backdrop{background:rgba(20,30,50,.45)}
+canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;cursor:crosshair;display:block;margin:12px 0}
+.brush button{padding:10px 14px}.brush button[aria-pressed=true]{box-shadow:0 0 0 2px currentColor;font-weight:700}
+@media(max-width:860px){.two,.write{grid-template-columns:1fr}main{padding:18px}header{padding:0 18px;gap:8px}}
+.strip{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 18px}
+.strip button{min-width:38px;padding:6px 0;font-size:13px;color:var(--sub)}
+.strip button.done{background:#e3ecfb;border-color:#b9cdf0;color:var(--ink)}
+.strip button.check{border-color:var(--warn);color:var(--warn)}
+.strip button[aria-current=true]{outline:2px solid var(--pen);outline-offset:1px}
+.strip span{flex-basis:100%;font-size:13px;color:var(--sub);margin-top:4px}
+#prompt{font-size:28px;font-weight:700;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
+#hint{min-height:1.6em;margin-bottom:10px}
+#pad{width:100%;max-width:none;margin:0 0 12px;background:var(--paper);border-radius:8px;-webkit-user-select:none;user-select:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.chips button{padding:6px 12px;font-size:18px}
+.chips button.flag{border-color:var(--warn);color:var(--warn)}
+.big{padding:12px 22px;font-size:16px}
+#tab{display:flex;gap:22px;align-items:center;border-top:1px solid var(--line);margin-top:30px;padding-top:22px}
+#tab img{width:150px;height:150px;border:1px solid var(--line);border-radius:6px}
+#tab code{font:14px Consolas,monospace;overflow-wrap:anywhere}
+#ze canvas{width:min(560px,84vw)}
+.opt{display:grid;grid-template-columns:auto 200px;gap:10px 16px;align-items:center;margin:18px 0;justify-content:start}
+.opt input[type=range]{width:200px;accent-color:var(--pen)}
+.info{display:grid;justify-content:start;grid-template-columns:max-content minmax(0,420px);gap:8px 16px;align-items:center;margin:0 0 12px}
+</style>
+<header><h1>내 손글씨</h1>
+<nav role="tablist">
+<button role="tab" data-t="pen">쓰기</button><button role="tab" data-t="font">폰트</button><button role="tab" data-t="up">종이로 쓰기</button>
+</nav></header>
+<main>
+<section id="pen">
+<div id="prompt"></div><p class="sub" id="hint" aria-live="polite"></p>
+<canvas id="pad" aria-label="글씨 쓰는 곳"></canvas>
+<div class="chips" id="chips"></div>
+<div class="row" id="bar"></div>
+<div class="strip" id="strip" style="margin:30px 0 0"></div>
+<div id="tab" hidden><img id="qr" alt="태블릿 접속 QR 코드"><div><b>태블릿에서 쓰기</b><p style="margin:4px 0">같은 와이파이에 연결한 태블릿 카메라로 QR 코드를 찍으세요. 처음에 Windows 방화벽 창이 뜨면 개인 네트워크만 허용하면 됩니다.</p><code id="url"></code></div></div>
+</section>
+<section id="up" hidden>
+
+<div><h2>1. 양식에 쓰기</h2>
+<p>A4 3장입니다. 출력해서 검은 펜으로 쓰거나, 태블릿에서 PDF에 바로 써도 됩니다. 마지막 장의 문장 칸은 줄이 처지는 버릇과 띄어쓰기를 재는 데 쓰입니다.</p>
+<a class="btn main" href="/template.pdf" target="_blank">양식 PDF 열기</a></div>
+<div><h2>2. 스캔 올리기</h2>
+<p>PDF, JPG, PNG를 여러 개 한꺼번에 올릴 수 있습니다. 휴대폰으로 찍을 때는 네 귀퉁이 무늬가 모두 보이게 해 주세요.</p>
+<label class="drop" id="drop"><input type="file" id="file" multiple accept=".pdf,image/*" hidden><b>파일을 끌어 놓거나 눌러서 고르기</b><br><span class="sub">같은 쪽을 다시 올리면 새로 쓴 칸만 바뀝니다</span></label>
+<ul class="log" id="log" aria-live="polite"></ul></div>
+</div>
+<h2 style="margin-top:36px">3. 글자 확인</h2>
+<p id="sum"></p>
+<div class="row"><select id="filter" aria-label="보기"><option value="flag">확인할 글자만</option><option value="hangul">한글</option><option value="etc">영문, 숫자, 기호</option><option value="none">비어 있는 칸</option><option value="all">전체</option></select>
+<span class="key sub"><span><i style="background:var(--i)"></i>초성</span><span><i style="background:var(--m)"></i>중성</span><span><i style="background:var(--f)"></i>종성</span></span></div>
+<div class="cells" id="cells"></div>
+<h2 style="margin-top:36px">4. 사이트로 옮기기</h2>
+<p>종이에 쓴 글씨와 화면에 쓴 줄을 파일 하나로 내보냅니다. 웹사이트의 보관 탭에서 불러오면 됩니다.</p>
+<a class="btn" href="/export.json">파일로 내보내기</a></section>
+
+
+
+<section id="font" hidden>
+<h2>폰트 만들기</h2>
+<p id="ready"></p>
+<div class="opt"><label for="width">펜 굵기</label><input type="range" id="width" min="24" max="80" step="2" value="46">
+<label for="paper" id="paperl">종이에 쓴 글씨도 함께 쓰기</label><input type="checkbox" id="paper" checked style="justify-self:start;width:18px;height:18px"></div>
+<h2 style="font-size:17px">폰트 정보</h2>
+<div class="info"><label for="i-name">폰트 이름</label><input type="text" id="i-name" maxlength="30">
+<label for="i-name_en">영문 이름</label><input type="text" id="i-name_en" maxlength="30">
+<label for="i-version">버전</label><input type="text" id="i-version" maxlength="7" inputmode="decimal">
+<label for="i-designer">만든 사람</label><input type="text" id="i-designer" maxlength="100" placeholder="선택">
+<label for="i-copyright">저작권</label><input type="text" id="i-copyright" maxlength="300" placeholder="선택">
+<label for="i-license">사용 조건</label><input type="text" id="i-license" maxlength="1000" placeholder="선택">
+<label for="i-description">설명</label><input type="text" id="i-description" maxlength="1000" placeholder="선택"></div>
+<p class="sub">글꼴 목록에는 폰트 이름이 나오고, 한글 이름을 못 읽는 앱에서는 영문 이름이 나옵니다. 적은 정보는 TTF 파일을 받은 사람도 볼 수 있습니다.</p>
+<div class="row"><button class="main big" id="build">폰트 만들기</button><progress id="prog" max="1" hidden></progress><a class="btn big" id="ttf" href="/font.ttf?dl" hidden>TTF 저장</a></div>
+<p class="sub" id="finfo" style="margin:14px 0" aria-live="polite"></p>
+<div id="trybox" hidden><div class="row" style="margin-bottom:8px"><label for="tsize">미리보기 크기</label><input type="range" id="tsize" min="16" max="90" value="40" style="accent-color:var(--pen)"></div>
+<textarea class="try" id="try" aria-label="폰트 미리 써 보기" spellcheck="false">여기에 직접 써 보세요. 안녕 안녕 안녕
+Hello 123 (가나다) 50%!</textarea>
+<p class="sub">글자마다 모양이 최대 3벌씩 번갈아 나오고, 이어 쓴 말은 이어진 채로 나옵니다. Word에서는 글꼴 창의 고급 탭에서 ‘문맥에 맞는 대체 사용’과 표준 합자를 켜야 보입니다.</p></div></section>
+</main>
+<dialog id="ed"><h2 id="edt"></h2>
+<p class="sub" id="edh"></p>
+<div class="row brush" id="brush"></div>
+<canvas id="cv"></canvas>
+<div class="row"><button class="main" id="save">저장</button><button id="auto">자동으로 다시 나누기</button><button id="off"></button><button id="close">닫기</button></div></dialog>
+<dialog id="ze"><h2 id="zt"></h2><p class="sub" id="zh" aria-live="polite"></p>
+<div class="row brush" id="zb"></div><canvas id="zc" aria-label="글자 고치기"></canvas>
+<div class="row" id="zf"></div></dialog>
+<script>
+const $=q=>document.querySelector(q),api=async(u,b)=>{const r=await fetch(u,b===undefined?{}:b instanceof FormData?{method:'POST',body:b}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'처리하지 못했습니다.');return d};
+let S,tab='pen';
+const flagged=c=>c.have&&!c.off&&!c.ok&&(c.doubt>.4||c.clipped);
+async function load(){S=await api('/api/state');draw();await list()}
+function show(t){tab=t;for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!==t;for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.t===t);if(t==='pen')fit()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.t));
+// 올리기
+const drop=$('#drop'),log=(m,bad)=>{const li=document.createElement('li');li.textContent=m;if(bad)li.className='bad';$('#log').append(li);return li};
+async function up(files){if(!files.length)return;$('#log').textContent='';for(const f of files){const li=log(f.name+' 읽는 중…'),fd=new FormData;fd.append('files',f);try{const d=await api('/api/upload',fd);li.remove();d.results.forEach(r=>log(r.message,!r.ok))}catch(e){li.textContent=f.name+': '+e.message;li.className='bad'}}
+await load();const n=S.cells.filter(flagged).length;if(S.cells.some(c=>c.have))log(n?`확인이 필요한 글자가 ${n}개 있습니다. 아래 글자 확인에서 고칠 수 있습니다.`:'바로 폰트를 만들어도 됩니다.')}
+$('#file').onchange=e=>{up([...e.target.files]).then(()=>e.target.value='')};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');up([...e.dataTransfer.files])};
+// 확인
+function draw(){const have=S.cells.filter(c=>c.have).length,n=S.cells.filter(flagged).length,f=$('#filter').value;
+$('#sum').textContent=have?`${S.cells.length}칸 중 ${have}칸을 읽었습니다. `+(n?`${n}개는 잘못 나뉘었거나 칸 밖으로 나갔을 수 있으니 확인해 주세요.`:'따로 확인할 글자는 없습니다.'):'아직 올린 스캔이 없습니다.';
+const pick={flag:flagged,hangul:c=>c.hangul&&c.have,etc:c=>!c.hangul&&c.have,none:c=>!c.have,all:()=>1}[f];
+$('#cells').replaceChildren(...S.cells.filter(pick).map(c=>{const b=document.createElement(c.have?'button':'div');b.className='cell'+(flagged(c)?' flag':'')+(c.off?' off':'')+(c.have?'':' none');const t=document.createElement('div');t.className='c';t.textContent=c.ch+(c.off?' 안 씀':'');b.append(t);if(c.have){const i=new Image;i.src=`/cell/${c.id}.png?r=${S.rev}`;i.alt='';i.loading='lazy';b.append(i);b.onclick=()=>edit(c)}else{const d=document.createElement('div');d.className='blank';b.append(d)}return b}))}
+$('#filter').onchange=draw;
+// 고치기
+let E;const cv=$('#cv'),cx=cv.getContext('2d'),COL=[[205,212,222],[214,60,40],[24,108,196],[34,138,70]],dec=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function edit(c){const d=await api('/api/cell/'+c.id);E={c,ink:dec(d.ink),lab:dec(d.lab),w:d.w,h:d.h,b:c.hangul?1:0,changed:false};cv.width=d.w;cv.height=d.h;$('#edt').textContent=`‘${c.ch}’ 고치기`;
+$('#edh').textContent=(c.clipped?'획이 칸 끝에 닿아 잘렸을 수 있습니다. 심하면 이 칸만 다시 써서 올려 주세요. ':'')+(c.hangul?'붓을 고르고 획 위를 칠하면 초성, 중성, 종성이 바뀝니다.':'지우개로 얼룩을 지울 수 있습니다.');
+$('#off').textContent=c.off?'다시 쓰기에 포함':'이 글자 안 쓰기';
+const names=c.hangul?['지우개','초성','중성',...(c.final?['종성']:[])]:['지우개','펜 되살리기'];
+$('#brush').replaceChildren(...names.map((n,i)=>{const b=document.createElement('button');b.textContent=n;if(i&&c.hangul)b.style.color=`rgb(${COL[i]})`;b.setAttribute('aria-pressed',i===E.b);b.onclick=()=>{E.b=i;[...$('#brush').children].forEach((x,k)=>x.setAttribute('aria-pressed',k===i))};return b}));paint();$('#ed').showModal()}
+function paint(){const im=cx.createImageData(E.w,E.h);for(let k=0;k<E.ink.length;k++){const l=E.lab[k],a=E.ink[k]/255,q=E.c.hangul||!l?COL[l]:[29,36,51],o=l?Math.max(a,.5):a;for(let j=0;j<3;j++)im.data[k*4+j]=255-(255-q[j])*o;im.data[k*4+3]=255}cx.putImageData(im,0,0)}
+function dab(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*E.w/r.width,y=(e.clientY-r.top)*E.h/r.height,R=E.w*.03;for(let j=Math.max(0,y-R|0);j<=Math.min(E.h-1,y+R);j++)for(let i=Math.max(0,x-R|0);i<=Math.min(E.w-1,x+R);i++){const k=j*E.w+i;if((i-x)**2+(j-y)**2<=R*R&&E.ink[k]>127)E.lab[k]=E.b}E.changed=true;paint()}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);dab(e)};cv.onpointermove=e=>{if(e.buttons)for(const p of e.getCoalescedEvents?.()||[e])dab(p)};
+const act=async b=>{try{await api('/api/cell/'+E.c.id,b);$('#ed').close();await load()}catch(e){$('#edh').textContent=e.message}};
+$('#save').onclick=()=>{if(!E.changed)return act({action:'ok'});let s='';for(const v of E.lab)s+=String.fromCharCode(v);act({action:'labels',lab:btoa(s)})};
+$('#auto').onclick=()=>act({action:'auto'});$('#off').onclick=()=>act({action:E.c.off?'on':'off'});$('#close').onclick=()=>$('#ed').close();
+// 쓰기
+let L,cur=0,mode='write',pens=[],ln=null,penSeen=false,live=null,note='';
+const pad=$('#pad'),px=pad.getContext('2d'),INK='#1d2433',ROLE=['','초성','중성','종성'],HG=0xAC00;
+const css=i=>`rgb(${COL[i]})`,chars=()=>[...L.lines[cur].text.replaceAll(' ','')],hasFinal=c=>(c.charCodeAt(0)-HG)%28>0;
+const btn=(t,f,c='')=>{const b=document.createElement('button');b.textContent=t;b.className=c;b.onclick=f;return b};
+async function list(){const first=!L;L=await api('/api/lines');if(first){const n=L.lines.findIndex(l=>l.state!=='done');cur=Math.max(0,n)}strip();fontUI();if(first)await open_(cur)}
+function strip(){const g=[['꼭 써야 하는 문장',l=>l.core&&l.kind==='line'],['영문, 숫자, 기호',l=>l.kind==='grid'],['더 쓰면 자연스러워지는 문장',l=>!l.core]];$('#strip').replaceChildren(...g.flatMap(([t,f])=>{const h=document.createElement('span'),a=L.lines.map((l,i)=>[l,i]).filter(([l])=>f(l));h.textContent=`${t} ${a.filter(([l])=>l.state==='done').length}/${a.length}`;return[h,...a.map(([l,i],k)=>{const b=btn(k+1,()=>go(i),l.state==='none'?'':l.state);b.setAttribute('aria-current',i===cur);b.title=l.text;b.setAttribute('aria-label',`${l.text}, ${{none:'아직 안 씀',check:'확인 필요',done:'완료'}[l.state]}`);return b})]}))}
+async function go(i){if(mode==='write'&&pens.length&&!(ln&&L.lines[cur].kind==='grid'&&!dirty)&&!confirm('쓰던 글씨를 지우고 옮길까요?'))return;await open_(i)}
+let dirty=false;
+let turn=0;
+async function open_(i){const me=++turn,l=L.lines[i],got=l.state==='none'?null:await api('/api/line/'+l.id);if(me!==turn)return;cur=i;pens=[];ln=got;dirty=false;note='';mode='write';if(ln){if(l.kind==='line')mode='check'}fit();if(ln&&l.kind==='grid'){const k=pad.W/ln.w;pens=ln.atoms.map(a=>a.map(p=>[p[0]*k,p[1]*k,p[2]]));if(Math.abs(k-1)>.01)regrid()}strip();ui()}
+// 화면 폭이 바뀌면 칸 배치가 달라지므로 획을 원래 칸으로 옮긴다
+function regrid(){const c=cells();pens=ln.atoms.map((a,n)=>{const[k]=ln.lab[n],[x,y,w,h]=ln.cells[k],[X,Y,W,H]=c[k];return a.map(p=>[X+(p[0]-x)*W/w,Y+(p[1]-y)*H/h,p[2]])})}
+function cells(){const n=[...L.lines[cur].text].length,c=Math.max(3,Math.min(n,Math.floor(pad.W/92))),w=pad.W/c,h=Math.min(w*1.05,120);return[...Array(n).keys()].map(i=>[i%c*w+3,(i/c|0)*(h+24)+22,w-6,h])}
+function fit(){if(!L||pad.closest('section').hidden)return;const l=L.lines[cur],w=pad.parentElement.clientWidth;pad.W=w;let h=Math.max(170,Math.min(260,w*.24));if(l.kind==='grid'){const c=cells().at(-1);h=c[1]+c[3]+6}else if(mode==='check'&&ln)h=ln.h*w/ln.w;pad.H=h;const d=devicePixelRatio||1;pad.width=w*d;pad.height=h*d;pad.style.height=h+'px';px.setTransform(d,0,0,d,0,0);paintPad()}
+let fitted=0;addEventListener('resize',()=>{if(!L||innerWidth===fitted)return;fitted=innerWidth;if(mode==='write'&&dirty&&pens.length){const k=pad.parentElement.clientWidth/pad.W;if(L.lines[cur].kind==='line')pens=pens.map(s=>s.map(p=>[p[0]*k,p[1]*k,p[2]]));else return;fit()}else open_(cur)});
+function stroke(c,a,col,w,k=1,ox=0,oy=0){c.strokeStyle=c.fillStyle=col;c.lineCap=c.lineJoin='round';c.lineWidth=w;c.beginPath();if(a.length<2){c.arc((a[0][0]-ox)*k,(a[0][1]-oy)*k,w/2,0,7);c.fill();return}a.forEach((p,i)=>c[i?'lineTo':'moveTo']((p[0]-ox)*k,(p[1]-oy)*k));c.stroke()}
+function boxes(){const b={};ln.atoms.forEach((a,n)=>{const l=ln.lab[n];if(!l)return;const q=b[l[0]]??=[1e9,1e9,-1e9,-1e9];for(const[x,y]of a){q[0]=Math.min(q[0],x);q[1]=Math.min(q[1],y);q[2]=Math.max(q[2],x);q[3]=Math.max(q[3],y)}});return b}
+function paintPad(){px.clearRect(0,0,pad.W,pad.H);const l=L.lines[cur];if(l.kind==='grid'){px.font='13px "Malgun Gothic",sans-serif';[...l.text].forEach((c,i)=>{const[x,y,w,h]=cells()[i];px.strokeStyle='#c9d6e6';px.lineWidth=1;px.strokeRect(x,y,w,h);px.fillStyle='#5b6577';px.fillText(c,x+2,y-6);if(!'ㅋㅎㅠㅜㅇㄴ'.includes(c)){px.strokeStyle='#e3eaf3';px.beginPath();px.moveTo(x,y+h*.72);px.lineTo(x+w,y+h*.72);px.stroke()}})}
+if(mode==='check'){const k=pad.W/ln.w,b=boxes();chars().forEach((c,i)=>{const q=b[i];if(!q)return;px.fillStyle=ln.flag[i]?'#fdeee4':i%2?'#eef3fa':'#f7f9fc';px.fillRect(q[0]*k-3,0,(q[2]-q[0])*k+6,pad.H);px.fillStyle=ln.flag[i]?'#a8430f':'#5b6577';px.font='14px "Malgun Gothic",sans-serif';px.textAlign='center';px.fillText(c,(q[0]+q[2])/2*k,pad.H-8);px.textAlign='start'});ln.atoms.forEach((a,n)=>stroke(px,a,ln.lab[n]?css(ln.lab[n][1]):'#c5ccd6',3,k))}else pens.forEach(s=>stroke(px,s,INK,3))}
+function ui(){const l=L.lines[cur],bar=[],flags=mode==='check'?ln.flag.filter(Boolean).length:0;$('#prompt').textContent=l.kind==='grid'?'칸에 한 글자씩 쓰세요':l.text;
+$('#hint').textContent=note||(l.kind==='grid'?'가로선이 글자의 밑줄 위치입니다. g, y처럼 내려가는 글자는 선 아래로 쓰세요.':mode==='write'?'평소처럼 이어서 쓰세요. 붙여 써도 됩니다.':ln.ok?'확인을 마친 문장입니다. 글자를 누르면 고칠 수 있습니다.':flags?`색이 자모와 맞는지 보세요. 표시된 ${flags}글자는 잘못 나뉘었을 수 있습니다.`:'색이 자모와 맞는지 보세요. 틀린 글자는 눌러서 고칠 수 있습니다.');
+$('#chips').replaceChildren(...(mode==='check'?chars().map((c,i)=>btn(c,()=>zoom(i),ln.flag[i]?'flag':'')):[]));
+if(mode==='write'){bar.push(btn(l.kind==='grid'?'저장하고 다음':'다 썼어요',send,'main big'),btn('한 획 지우기',()=>{pens.pop();dirty=true;paintPad();ui()},'big'),btn('모두 지우기',()=>{pens=[];dirty=true;paintPad();ui()},'big'));bar.forEach(b=>b.disabled=!pens.length)}
+else bar.push(btn(ln.ok?'다음 문장':'맞아요, 다음',okNext,'main big'),btn('문장 다시 쓰기',()=>{mode='write';pens=[];note='';fit();ui()},'big'));
+if(mode==='check'){const k=document.createElement('span');k.className='key sub';k.innerHTML='<span><i style="background:var(--i)"></i>초성</span><span><i style="background:var(--m)"></i>중성</span><span><i style="background:var(--f)"></i>종성</span>';bar.push(k)}$('#bar').replaceChildren(...bar)}
+const fail=e=>{note=e.message;ui()};
+const round=s=>s.map(p=>[+p[0].toFixed(2),+p[1].toFixed(2),+p[2].toFixed(3)]);
+async function send(){const l=L.lines[cur],b=$('#bar').firstChild;b.disabled=true;try{const g=l.kind==='grid';ln=await api('/api/line/'+l.id,{action:'write',strokes:pens.map(round),w:pad.W,h:pad.H,...(g?{cells:cells()}:{})});dirty=false;note='';if(g){await list();await next();return}mode='check';pens=[];await list();fit();ui()}catch(e){fail(e)}}
+async function next(){const n=L.lines.length;for(let d=1;d<=n;d++){const i=(cur+d)%n;if(L.lines[i].state!=='done'){await open_(i);scrollTo(0,0);return}}show('font')}
+async function okNext(){try{if(!ln.ok){await api('/api/line/'+ln.id,{action:'edit',atoms:ln.atoms,src:ln.src,lab:ln.lab,ok:true});await list()}await next()}catch(e){fail(e)}}
+// 펜 입력: 펜을 한 번이라도 쓰면 손바닥 터치는 무시한다
+function draws(cv,target,done){let s=null,id=null;const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*(cv.W/r.width),(e.clientY-r.top)*(cv.H/r.height),e.pointerType==='pen'&&e.pressure?e.pressure:.5]};
+cv.addEventListener('pointerdown',e=>{if(!target()||s||e.button)return;if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return;e.preventDefault();cv.setPointerCapture(e.pointerId);id=e.pointerId;s=[at(e)];target().push(s);done()});
+cv.addEventListener('pointermove',e=>{if(!s||e.pointerId!==id)return;const q=e.getCoalescedEvents?.()||[];for(const p of q.length?q:[e])s.push(at(p));done()});
+const end=e=>{if(e.pointerId===id){s=null;id=null;done(true)}};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);for(const t of['touchstart','touchmove'])cv.addEventListener(t,e=>{if(target())e.preventDefault()},{passive:false})}
+draws(pad,()=>mode==='write'?pens:null,end=>{dirty=true;paintPad();if(end){note='';ui()}else if(pens.length===1)[...$('#bar').children].forEach(b=>b.disabled=false)});
+pad.addEventListener('click',e=>{if(mode!=='check')return;const r=pad.getBoundingClientRect(),k=ln.w/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k,h=near(ln.atoms,x,y,1e9);if(h&&ln.lab[h[0]])zoom(ln.lab[h[0]][0])});
+function near(at,x,y,max){let b=null,m=max;at.forEach((a,n)=>{for(let i=0;i<a.length;i++){const p=a[i],q=a[Math.max(0,i-1)],dx=q[0]-p[0],dy=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(y-p[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(x-p[0]-t*dx,y-p[1]-t*dy);if(d<m){m=d;b=[n,i]}}});return b}
+// 글자 하나 고치기
+const zc=$('#zc'),zx=zc.getContext('2d');let Z=null;
+function zoom(k){const c=chars()[k];Z={k,c,tool:1,hist:[],atoms:ln.atoms.slice(),src:ln.src.slice(),lab:ln.lab.map(l=>l&&l.slice()),pens:null};const b=boxes()[k]||[0,0,ln.w,ln.h];zc.W=560;zc.H=380;const d=devicePixelRatio||1;zc.width=560*d;zc.height=380*d;zc.style.aspectRatio='560/380';zx.setTransform(d,0,0,d,0,0);const w=b[2]-b[0],h=b[3]-b[1];Z.s=Math.min(560/(w*2+20),380/(h*1.35+10));Z.x=(b[0]+b[2])/2-280/Z.s;Z.y=(b[1]+b[3])/2-190/Z.s;zui();$('#ze').showModal()}
+function zui(msg){const re=!!Z.pens;$('#zt').textContent=`‘${Z.c}’ ${re?'다시 쓰기':'고치기'}`;$('#zh').textContent=msg||(re?`‘${Z.c}’ 한 글자를 크게 쓰세요. 문장 속 크기로 맞춰 넣습니다.`:'도구를 고르고 획을 누르세요. 회색은 옆 글자의 획입니다. 한 획에 두 자모가 섞였으면 자르기로 나눈 뒤 바꾸세요.');
+const T=[[1,'초성'],[2,'중성'],...(hasFinal(Z.c)?[[3,'종성']]:[]),...(Z.k?[['p','앞 글자로']]:[]),...(Z.k<chars().length-1?[['n','뒤 글자로']]:[]),['c','자르기'],['x','지우기']];
+$('#zb').replaceChildren(...(re?[]:T.map(([v,t])=>{const b=btn(t,()=>{Z.tool=v;zui()});if(v>0)b.style.color=css(v);b.setAttribute('aria-pressed',Z.tool===v);return b})));
+const undo=btn('되돌리기',()=>{if(re)Z.pens.pop();else Object.assign(Z,Z.hist.pop());zui()});undo.disabled=re?!Z.pens.length:!Z.hist.length;
+$('#zf').replaceChildren(...(re?[btn('이걸로 바꾸기',zre,'main'),undo,btn('그만두기',()=>{Z.pens=null;zui()})]:[btn('적용',zok,'main'),undo,btn('이 글자 다시 쓰기',()=>{Z.pens=[];zui()}),btn('닫기',()=>$('#ze').close())]));zpaint()}
+function zpaint(){zx.clearRect(0,0,560,380);if(Z.pens){Z.pens.forEach(s=>stroke(zx,s,INK,6));return}Z.atoms.forEach((a,n)=>{const l=Z.lab[n],mine=l&&l[0]===Z.k;stroke(zx,a,mine?css(l[1]):l?'#c5ccd6':'#ecdcd2',mine?7:5,Z.s,Z.x,Z.y)});zx.fillStyle='#fff';Z.atoms.forEach((a,n)=>{if(Z.lab[n]?.[0]!==Z.k)return;for(const p of[a[0],a.at(-1)]){zx.beginPath();zx.arc((p[0]-Z.x)*Z.s,(p[1]-Z.y)*Z.s,2.2,0,7);zx.fill()}})}
+draws(zc,()=>Z?.pens,()=>{zpaint();[...$('#zf').children].forEach(b=>b.disabled=false)});
+zc.addEventListener('click',e=>{if(!Z||Z.pens)return;const r=zc.getBoundingClientRect(),x=(e.clientX-r.left)*560/r.width/Z.s+Z.x,y=(e.clientY-r.top)*380/r.height/Z.s+Z.y,h=near(Z.atoms,x,y,24/Z.s);if(!h)return;const[n,i]=h,a=Z.atoms[n];const keep={atoms:Z.atoms.slice(),src:Z.src.slice(),lab:Z.lab.slice()};
+if(Z.tool==='c'){if(i<1||i>a.length-2)return zui('획의 가운데 쪽을 눌러야 나눌 수 있습니다.');Z.atoms.splice(n,1,a.slice(0,i+1),a.slice(i));Z.src.splice(n,0,Z.src[n]);Z.lab.splice(n,0,Z.lab[n]&&Z.lab[n].slice())}
+else if(Z.tool==='x')Z.lab[n]=null;else if(Z.tool==='p')Z.lab[n]=[Z.k-1,hasFinal(chars()[Z.k-1])?3:2];else if(Z.tool==='n')Z.lab[n]=[Z.k+1,1];else Z.lab[n]=[Z.k,Z.tool];
+Z.hist.push(keep);zui()});
+const after=async r=>{ln=r;$('#ze').close();note='';await list();fit();ui()};
+async function zok(){try{const keep=ln.flag;keep[Z.k]=false;await after(await api('/api/line/'+ln.id,{action:'edit',atoms:Z.atoms,src:Z.src,lab:Z.lab,ok:false}));}catch(e){zui(e.message)}}
+async function zre(){try{await after(await api('/api/line/'+ln.id,{action:'rewrite',k:Z.k,strokes:Z.pens.map(round)}))}catch(e){zui(e.message)}}
+api('/api/where').then(d=>{if(!d.urls.length)return;$('#tab').hidden=false;$('#qr').src='/qr/0.png';$('#url').textContent=d.urls.join('\n')});
+// 폰트
+let face,poll,shown;const INFO=['name','name_en','version','designer','copyright','license','description'];
+function fontUI(){const j=L.font,core=L.lines.filter(l=>l.kind==='line'&&l.core),left=core.filter(l=>l.state!=='done').length,any=L.paper&&$('#paper').checked||L.lines.some(l=>l.state==='done');
+$('#ready').textContent=!any?'아직 쓴 글씨가 없습니다.':!L.miss.length&&!L.misschars?'한글 11,172자와 영문, 숫자, 기호를 모두 만들 수 있습니다.':L.paper&&$('#paper').checked?`꼭 써야 하는 문장이 ${left}개 남았습니다. 지금 만들면 모자란 부분은 종이에 쓴 글씨로 채웁니다.`:`꼭 써야 하는 문장이 ${left}개 남았습니다. 지금 만들면 일부 글자가 빠집니다.`+(L.miss.length?` 아직 없는 자모: ${L.miss.slice(0,12).join(', ')}${L.miss.length>12?' 등':''}.`:'')+(L.misschars?` 아직 없는 글자: ${L.misschars}`:'');
+$('#paper').hidden=$('#paperl').hidden=!L.paper;$('#prog').hidden=j.state!=='running';$('#prog').value=j.progress;$('#build').disabled=j.state==='running'||!any;$('#ttf').hidden=j.state!=='done';
+$('#finfo').textContent=j.state==='error'?'만들지 못했습니다: '+j.error:j.state==='running'?'만드는 중입니다.':j.state==='done'?`${j.count.toLocaleString()}자, ${j.size<1e6?Math.ceil(j.size/1024)+'KB':(j.size/1048576).toFixed(1)+'MB'}`+(j.fresh?'':' · 이후에 글씨가 바뀌었으니 다시 만들어 주세요.'):'';
+if(j.state==='done'&&shown!==j.name+j.rev){shown=j.name+j.rev;const f=new FontFace('mine',`url(/font.ttf?t=${Date.now()})`);f.load().then(()=>{if(face)document.fonts.delete(face);document.fonts.add(face=f);$('#trybox').hidden=false}).catch(()=>$('#finfo').textContent='폰트 미리보기를 불러오지 못했습니다.')}
+clearTimeout(poll);if(j.state==='running')poll=setTimeout(list,700)}
+const opts=async()=>{await api('/api/opts',{width:+$('#width').value,paper:$('#paper').checked});await list()};$('#width').onchange=$('#paper').onchange=opts;
+$('#tsize').oninput=e=>$('#try').style.fontSize=e.target.value+'px';
+$('#build').onclick=async()=>{try{shown='';const info={};for(const k of INFO)info[k]=$('#i-'+k).value;await api('/api/build',info);await list()}catch(e){$('#finfo').textContent=e.message}};
+show('pen');load().then(()=>{$('#width').value=L.opts.width;$('#paper').checked=L.opts.paper;for(const k of INFO)$('#i-'+k).value=L.info[k];fontUI()});
+</script>
+</html>

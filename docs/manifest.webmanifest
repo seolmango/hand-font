@@ -1,0 +1,1 @@
+{"name": "내 손글씨 폰트", "short_name": "내 손글씨", "lang": "ko", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#f3f6f9", "theme_color": "#ffffff", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
