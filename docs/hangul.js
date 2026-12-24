@@ -34,8 +34,10 @@ const MORE = ['안녕하세요 반갑습니다', '그런데 말이야 있잖아'
   '아무것도 하기 싫은 날', '그렇게 생각할 수도 있지', '사람은 누구나 실수한다', '내일 다시 해 보려고 한다',
   '좋은 아침입니다 여러분', '조금만 더 기다려 주세요', '학교에서 친구를 만났다', '고맙습니다 또 올게요'];
 const GRID = ['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', 'abcdefghijklm', 'nopqrstuvwxyz', '0123456789', '.,?!:;\'"-~', '()[]{}<>/\\|_', '@#$%&*+=^`', 'ㅋㅎㅠㅜㅇㄴ“”‘’…·'];
-const rows = (p, ts, kind, core) => ts.map((text, n) => ({ id: p + String(n).padStart(2, '0'), text, kind, core }));
-export const LINES = [...rows('s', CORE, 'line', true), ...rows('g', GRID, 'grid', true), ...rows('m', MORE, 'line', false)];
+// 수식과 특수 기호(선택)
+const MATH = ['×÷±≠≈≤≥∞√∝', '∑∏∫∮∂∇∴∵∠⊥', '∈∉⊂⊃⊆∪∩∅∀∃', '→←↑↓↔⇒⇔∥', 'αβγδεζηθκλ', 'μνξπρστφψω', 'ΓΔΘΛΞΠΣΦΨΩ', '°℃₩€○□△☆♡※'];
+const rows = (p, ts, kind, core, from = 0) => ts.map((text, n) => ({ id: p + String(n + from).padStart(2, '0'), text, kind, core }));
+export const LINES = [...rows('s', CORE, 'line', true), ...rows('g', GRID, 'grid', true), ...rows('g', MATH, 'grid', false, GRID.length), ...rows('m', MORE, 'line', false)];
 export const NEEDS = [...INITIALS.map(j => [1, j]), ...MEDIALS.map(j => [2, j]), ...FINALS.slice(1).map(j => [3, j])];
 
 // ---- 자모 뼈대. 1x1 상자 안의 획 ----
@@ -75,7 +77,7 @@ function sample(strokes, [x0, y0, x1, y1], step = .045) {
     for (let i = 1; i < q.length; i++) {
       const [a, b] = [q[i - 1], q[i]], dx = b[0] - a[0], dy = b[1] - a[1];
       const n = Math.max(2, Math.floor(Math.hypot(dx, dy) / step) + 1);
-      for (let k = 0; k < n; k++) out.push([a[0] + dx * k / (n - 1), a[1] + dy * k / (n - 1)]);
+      for (let k = 0; k < n; k++) out.push([a[0] + dx * k / (n - 1), a[1] + dy * k / (n - 1), dx, dy]);
     }
   }
   return out;
@@ -96,15 +98,21 @@ function raw(role, j) {
   return out;
 }
 const memo = new Map();
-/** 자모가 가질 수 있는 모양들. 상자에 꽉 차게 늘린 점 {x, y}, 납작한 축은 가운데(.5). */
+/** 점 [x, y, 방향x, 방향y]들을 상자에 꽉 차게 늘린 견본으로. 납작한 축은 가운데(.5)에 둔다. */
+export function template(p) {
+  if (p.length > 36) p = Array.from({ length: 36 }, (_, i) => p[Math.round(i * (p.length - 1) / 35)]);
+  const axis = k => {
+    let lo = 1e9, hi = -1e9;
+    for (const q of p) { lo = Math.min(lo, q[k]); hi = Math.max(hi, q[k]); }
+    const w = hi - lo, flat = w < .05;
+    return [Float64Array.from(p, q => flat ? .5 : (q[k] - lo) / w), Float64Array.from(p, q => flat ? 0 : q[k + 2] / w)];
+  };
+  const [x, tx] = axis(0), [y, ty] = axis(1);
+  return { x, y, tx, ty };
+}
+/** 자모가 가질 수 있는 모양들. */
 export function shapes(role, j) {
   const key = (role === 2 ? 2 : 1) + j;
-  if (!memo.has(key)) memo.set(key, raw(role, j).map(p => {
-    const axis = k => {
-      const v = p.map(q => q[k]), lo = Math.min(...v), w = Math.max(...v) - lo;
-      return Float64Array.from(v, t => w < .05 ? .5 : (t - lo) / w);
-    };
-    return { x: axis(0), y: axis(1) };
-  }));
+  if (!memo.has(key)) memo.set(key, raw(role, j).map(template));
   return memo.get(key);
 }

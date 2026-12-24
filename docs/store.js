@@ -3,8 +3,9 @@ import { ASCII, LINES, NEEDS, split } from './hangul.js';
 import { bbox, tidy } from './split.js';
 import { INFO, cleanInfo } from './ttf.js';
 
-const BY = new Map(LINES.map(l => [l.id, l])), DOUBT = .11;      // 글자당 나누기 비용이 이보다 크면 확인을 권한다
+const BY = new Map(LINES.map(l => [l.id, l])), DOUBT = .16;      // 글자당 나누기 비용이 이보다 크면 확인을 권한다
 const lines = new Map(), syls = t => [...t].filter(c => c !== ' ');
+const drafts = new Map();
 let db, meta = {}, paper = null, font = null, job = null;
 const fresh = () => ({ rev: 0, opts: { width: 46, paper: true }, info: { ...INFO }, exported: 0 });
 
@@ -28,14 +29,15 @@ export async function open() {
   meta = fresh();
   keys.forEach((k, i) => {
     if (k.startsWith('line:') && BY.has(k.slice(5))) lines.set(k.slice(5), vals[i]);
+    else if (k.startsWith('draft:')) drafts.set(k.slice(6), vals[i]);
     else if (k === 'meta') meta = { ...meta, ...vals[i] };
     else if (k === 'paper') paper = vals[i];
     else if (k === 'font') font = vals[i];
   });
 }
-async function putLine(ln) {
+async function putLine(ln, extra = []) {
   const m = { ...meta, rev: meta.rev + 1 };
-  await put([['line:' + ln.id, ln], ['meta', m]]);
+  await put([['line:' + ln.id, ln], ['meta', m], ...extra]);
   if (!lines.size) navigator.storage?.persist?.().catch(() => {});     // 브라우저가 함부로 지우지 않게 부탁한다
   lines.set(ln.id, ln);
   meta = m;
@@ -67,12 +69,29 @@ function ask(op, args, onProgress) {
 
 // ---- 줄 ----
 export const get = id => lines.get(id) || null;
+/** 확인을 마친 다른 문장들. 본인 자모 견본으로 써서, 쓸수록 더 잘 나눈다. */
+const taught = id => [...lines.values()].filter(l => l.kind === 'line' && l.ok && l.id !== id);
+/** 아직 나누지 않은, 쓰던 문장. 탭을 옮기거나 새로고침해도 남아 있게 한다. d가 없으면 지운다. */
+export const getDraft = id => drafts.get(id) || null;
+export async function putDraft(id, d) {
+  await put([['draft:' + id, d || undefined]]);
+  if (d) drafts.set(id, d); else drafts.delete(id);
+}
+/** 다 지운 줄을 없앤다. */
+export async function clear(id) {
+  const m = { ...meta, rev: meta.rev + 1 };
+  await put([['line:' + id, undefined], ['meta', m]]);
+  lines.delete(id);
+  meta = m;
+}
 /** 새로 쓴 줄을 나눠서 저장한다. 문장은 사람이 확인하기 전까지 폰트에 쓰지 않는다. */
 export async function write(id, strokes, w, h, cells) {
   const { text, kind } = BY.get(id), ln = { id, text, kind, w, h };
   if (kind === 'line') {
-    const { cost, ...r } = await ask('split', [strokes, text]);
-    return putLine({ ...ln, ...r, flag: cost.map(c => c > DOUBT), ok: false });
+    const { cost, ...r } = await ask('split', [strokes, text, taught(id)]);
+    const done = await putLine({ ...ln, ...r, flag: cost.map(c => c > DOUBT), ok: false }, [['draft:' + id, undefined]]);
+    drafts.delete(id);
+    return done;
   }
   const st = tidy(strokes, cells[0][3] * .5);
   if (!st.length) throw Error('쓴 글씨가 없습니다.');
@@ -95,7 +114,7 @@ export async function edit(id, { atoms, src, lab }, ok, seen) {
 }
 /** 문장 속 글자 하나를 다시 쓴 것으로 바꾼다. 원래 글자의 자리와 키에 맞춘다. */
 export async function rewrite(id, k, strokes) {
-  const ln = lines.get(id), r = await ask('split', [strokes, syls(ln.text)[k]]), mine = l => l && l[0] === k;
+  const ln = lines.get(id), r = await ask('split', [strokes, syls(ln.text)[k], taught(id)]), mine = l => l && l[0] === k;
   const old = ln.atoms.filter((_, n) => mine(ln.lab[n])), b = bbox(...r.atoms), o = old.length ? bbox(...old) : null;
   const size = o ? o[3] - o[1] : ln.em, c = o ? [(o[0] + o[2]) / 2, (o[1] + o[3]) / 2] : [ln.w / 2, ln.h / 2];
   const s = Math.min(1.4 * ln.em, Math.max(.5 * ln.em, size)) / Math.max(b[3] - b[1], .5 * (b[2] - b[0]), 1);
@@ -158,8 +177,8 @@ export function readBackup(text) {
   need(d && d.app === 'hand-font');
   if (d.v !== 1) throw Error('더 새로운 버전에서 만든 파일입니다. 사이트를 새로고침한 뒤 다시 불러와 주세요.');
   const points = (a, k) => arr(a).map(p => need(arr(p).length === k && p.every(num)) && p);
-  const out = arr(d.lines ?? []).map(l => {
-    const t = need(BY.get(l?.id)), n = t.kind === 'line' ? syls(t.text).length : [...t.text].length;
+  const out = arr(d.lines ?? []).filter(l => need(typeof l?.id === 'string') && BY.has(l.id)).map(l => {      // 모르는 줄은 건너뛴다
+    const t = BY.get(l.id), n = t.kind === 'line' ? syls(t.text).length : [...t.text].length;
     need(num(l.w) && l.w > 0 && num(l.h) && l.h > 0 && arr(l.atoms).length && arr(l.src).length === l.atoms.length && arr(l.lab).length === l.atoms.length);
     const ln = { id: t.id, text: t.text, kind: t.kind, w: l.w, h: l.h, ok: l.ok === true, src: l.src.map(v => need(int(v)) && v),
       atoms: l.atoms.map(q => need(arr(q).length) && points(q, 3)), lab: l.lab.map(x => x === null ? null : need(arr(x).length === 2 && int(x[0]) && x[0] < n && [1, 2, 3].includes(x[1])) && x) };
@@ -183,8 +202,8 @@ export function readBackup(text) {
 }
 export async function restore(d) {
   const m = { ...meta, rev: meta.rev + 1, info: d.info || meta.info, opts: d.opts || meta.opts };
-  await put([...d.lines.map(l => ['line:' + l.id, l]), ...(d.paper ? [['paper', d.paper]] : []), ['meta', m]]);
-  for (const l of d.lines) lines.set(l.id, l);
+  await put([...d.lines.flatMap(l => [['line:' + l.id, l], ['draft:' + l.id, undefined]]), ...(d.paper ? [['paper', d.paper]] : []), ['meta', m]]);
+  for (const l of d.lines) { lines.set(l.id, l); drafts.delete(l.id); }
   if (d.paper) paper = d.paper;
   meta = m;
 }

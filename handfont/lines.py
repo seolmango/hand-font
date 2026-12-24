@@ -18,10 +18,14 @@ MORE = [
 ]
 GRID = ["ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "abcdefghijklm", "nopqrstuvwxyz", "0123456789", ".,?!:;'\"-~", "()[]{}<>/\\|_", "@#$%&*+=^`", "ㅋㅎㅠㅜㅇㄴ“”‘’…·"]
 
+# 수식과 특수 기호(선택)
+MATH = ["×÷±≠≈≤≥∞√∝", "∑∏∫∮∂∇∴∵∠⊥", "∈∉⊂⊃⊆∪∩∅∀∃", "→←↑↓↔⇒⇔∥", "αβγδεζηθκλ", "μνξπρστφψω", "ΓΔΘΛΞΠΣΦΨΩ", "°℃₩€○□△☆♡※"]
+
 
 def all_lines():
     return ([dict(id=f"s{n:02d}", text=t, kind="line", core=True) for n, t in enumerate(CORE)]
             + [dict(id=f"g{n:02d}", text=t, kind="grid", core=True) for n, t in enumerate(GRID)]
+            + [dict(id=f"g{n:02d}", text=t, kind="grid", core=False) for n, t in enumerate(MATH, len(GRID))]
             + [dict(id=f"m{n:02d}", text=t, kind="line", core=False) for n, t in enumerate(MORE)])
 
 

@@ -1,7 +1,7 @@
 // test_site.py가 부르는 도우미. 표준 입력의 JSON을 처리해 결과를 표준 출력으로 낸다.
 import { COMMON, LINES, NEEDS, ASCII } from '../docs/hangul.js';
 import { Kit, collect } from '../docs/kit.js';
-import { splitLine } from '../docs/split.js';
+import { learn, splitLine } from '../docs/split.js';
 import { readBackup } from '../docs/store.js';
 import { build } from '../docs/ttf.js';
 
@@ -15,6 +15,7 @@ const out = {
     const b = readBackup(d.file), c = collect(b.lines.filter(l => l.ok), b.opts?.width ?? 46), r = build(new Kit({ ...c, paper: b.paper }), d.info ?? {});
     return { ttf: Buffer.from(r.bytes).toString('base64'), count: r.count, words: [...c.words.keys()] };
   },
+  learn: () => Object.fromEntries([...learn(d.lines, 99)].map(([k, v]) => [k, v.length])),
   read: () => d.files.map(f => tryOr(() => { readBackup(f); return 'ok'; })),
 }[d.op]();
 process.stdout.write(JSON.stringify(out));

@@ -6,6 +6,7 @@ const HANGUL_H = 860, HANGUL_MID = 340, HPX = 170;
 const clip = (v, a, b) => Math.min(b, Math.max(a, v));
 const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
 const sd = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m) ** 2))); };
+const SMALL = '0123456789+-=()ni', SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ', SUB = '₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₙᵢ';
 export const DEFAULT_STYLE = { wobble: .03, gap: .09, gap_sd: .03, word_gap: .38 };
 
 // ---- 획 -> 윤곽선 ----
@@ -151,6 +152,10 @@ export function collect(lines, width) {
     } else {
       const g = HPX / Math.max(cap * h, 4), z = 640 / HPX;
       letters.push({ sid: `${ln.id}:${k}`, ch, parts: { 1: outline(qs, g, width / z, cx, y + .72 * h, z) } });
+      // 위첨자와 아래첨자는 따로 쓰지 않고, 쓴 글자를 줄여서 만든다. 획이 너무 가늘어지지 않게 펜은 덜 줄인다.
+      const n = SMALL.indexOf(ch), t = z * .58;
+      if (n >= 0) for (const [set, up] of [[SUP, 330], [SUB, -130]]) if ([...set][n] !== ' ')
+        letters.push({ sid: `${ln.id}:${k}${up}`, ch: [...set][n], parts: { 1: outline(qs, g, width * .8 / t, cx, y + .72 * h + up / t / g, t) } });
     }
   }
   const style = rows.length >= 3 && gaps.length && spaces.length ? {
@@ -289,7 +294,7 @@ function oddness(role, j, piece) {
   return best / big + (role === 2 ? 0 : 2 * Math.max(0, .4 - Math.min(w, h) / big));   // 납작한 자음은 잘못 잘린 조각이다
 }
 
-const ALIAS = { '–': '-', '—': '-', '−': '-', '～': '~', '“': '"', '”': '"', '‘': "'", '’': "'", '‚': ',', '′': "'", '″': '"' };
+const ALIAS = { '–': '-', '—': '-', '−': '-', '～': '~', '“': '"', '”': '"', '‘': "'", '’': "'", '‚': ',', '′': "'", '″': '"', '∙': '·', '⋅': '·', '∼': '~', '∣': '|', '∕': '/', '∗': '*', '∶': ':', 'µ': 'μ', '∆': 'Δ', '\u2126': 'Ω' };
 const push = (o, k, v) => { if (o.has(k)) o.get(k).push(v); else o.set(k, [v]); };
 
 export class Kit {

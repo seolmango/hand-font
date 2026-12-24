@@ -59,7 +59,7 @@ class Site(unittest.TestCase):
             if tag:
                 self.assertGreater(np.mean([tuple(l) == tag[n] for l, n in zip(r["lab"], r["src"])]), .97, ln["text"])
         ls = [as_line(ln["id"], ln["text"], r) for ln, r in zip(texts, res)]
-        for n, g in enumerate(lines.GRID):
+        for n, g in enumerate(lines.GRID + lines.MATH):
             st = [s.tolist() for s in in_cells(g)]
             ls.append(dict(id=f"g{n:02d}", text=g, kind="grid", w=1200, h=130, ok=True, cells=cells(g), atoms=st,
                            src=list(range(len(st))), lab=[[k, 1] for k in range(len(st))]))
@@ -68,7 +68,7 @@ class Site(unittest.TestCase):
         f, _ = check(base64.b64decode(b["ttf"]), b["words"])
         have = set(f.getBestCmap())
         self.assertEqual({chr(c) for c in range(0xAC00, 0xD7A4)} - {chr(c) for c in have}, set())
-        self.assertEqual(set(charset.ASCII + " “”‘’…·ㅋㅠ") - {chr(c) for c in have}, set())
+        self.assertEqual(set(charset.ASCII + " “”‘’…·ㅋㅠ−²³⁰⁻⁺₀₁₂ⁿ" + "".join(lines.MATH)) - {chr(c) for c in have}, set())
         name = lambda i, lang: f["name"].getName(i, 3, 1, lang).toUnicode()
         self.assertEqual((name(1, 0x412), name(1, 0x409), name(5, 0x409), name(9, 0x412)), ("시험", "Test Pen", "Version 2.500", "홍길동"))
 
@@ -80,12 +80,32 @@ class Site(unittest.TestCase):
         check(base64.b64decode(b["ttf"]))
         self.assertLess(b["count"], 1000)
 
+    def test_closed_loop_runs_into_vowel(self):
+        """ㅇ을 닫고 떼지 않은 채 매끄럽게 모음으로 넘어가도 그 자리에서 나눈다."""
+        t = np.linspace(0, 2 * np.pi, 40)
+        ring = np.stack([40 - 14 * np.sin(t), 30 - 14 * np.cos(t)], 1)
+        o = np.concatenate([ring, [[52, 16], [64, 16], [76, 16]], np.stack([np.full(12, 78.), np.linspace(20, 80, 12)], 1)])
+        st = [np.concatenate([o, np.full((len(o), 1), .5)], 1).tolist()]
+        r = js(op="split", items=[dict(strokes=st, text="어")])[0]
+        by = {role: np.concatenate([a for a, l in zip(r["atoms"], r["lab"]) if l[1] == role]) for role in (1, 2)}
+        self.assertLess(by[1][:, 0].max(), 60)
+        self.assertGreater(np.ptp(by[2][:, 1]), 50)
+
+    def test_learns_from_checked_lines(self):
+        """확인한 줄에서 본인 자모 견본을 모은다."""
+        st, _ = fake("오늘 하루도 참 길었다")
+        r = js(op="split", items=[dict(strokes=[s.tolist() for s in st], text="오늘 하루도 참 길었다")])[0]
+        ln = as_line("s00", "오늘 하루도 참 길었다", r)
+        got = js(op="learn", lines=[ln, ln])
+        self.assertEqual(got["2ㅗ"], 4)
+        self.assertEqual(got["1ㄹ"], 4 + 2)                  # 초성 둘(루, 길의 받침 포함해 셋씩)
+
     def test_bad_input(self):
         r = js(op="split", items=[dict(strokes=[], text="가"), dict(strokes=[[[1, 1, .5], [2, 2, .5]]], text="오늘 하루도")])
         self.assertTrue(all("error" in x for x in r))
         good = dict(id="s00", w=9, h=9, ok=True, atoms=[[[1, 1, .5]]], src=[0], lab=[[0, 1]], em=5, flag=[False] * 9)
-        bad = [{**good, **c} for c in (dict(id="zz"), dict(lab=[[99, 1]]), dict(atoms=[[["x", 1, 1]]]), dict(src=[]), dict(em=None), dict(w=-1))]
-        r = js(op="read", files=[backup([good]), "x", "{}", "null", backup("x"), *[backup([b]) for b in bad],
+        bad = [{**good, **c} for c in (dict(id=5), dict(lab=[[99, 1]]), dict(atoms=[[["x", 1, 1]]]), dict(src=[]), dict(em=None), dict(w=-1))]
+        r = js(op="read", files=[backup([good, {**good, "id": "zz"}]), "x", "{}", "null", backup("x"), *[backup([b]) for b in bad],
                                  backup([], dict(letters=[dict(ch="가", parts={"1": [[[0, 0], [1, None], [2, 2]]]})]))])
         self.assertEqual(r[0], "ok")
         self.assertTrue(all("error" in x for x in r[1:]), r)

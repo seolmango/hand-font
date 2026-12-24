@@ -170,7 +170,7 @@ function strip(){const g=[['꼭 써야 하는 문장',l=>l.core&&l.kind==='line'
 async function go(i){if(mode==='write'&&pens.length&&!(ln&&L.lines[cur].kind==='grid'&&!dirty)&&!confirm('쓰던 글씨를 지우고 옮길까요?'))return;await open_(i)}
 let dirty=false;
 let turn=0;
-async function open_(i){const me=++turn,l=L.lines[i],got=l.state==='none'?null:await api('/api/line/'+l.id);if(me!==turn)return;cur=i;pens=[];ln=got;dirty=false;note='';mode='write';if(ln){if(l.kind==='line')mode='check'}fit();if(ln&&l.kind==='grid'){const k=pad.W/ln.w;pens=ln.atoms.map(a=>a.map(p=>[p[0]*k,p[1]*k,p[2]]));if(Math.abs(k-1)>.01)regrid()}strip();ui()}
+async function open_(i){const me=++turn,l=L.lines[i],got=l.state==='none'?null:await api('/api/line/'+l.id);if(me!==turn)return;cur=i;pens=[];ln=got;dirty=false;note='';mode='write';if(ln){if(l.kind==='line')mode='check'}fit();if(ln&&l.kind==='grid'){const k=pad.W/ln.w;pens=ln.atoms.map(a=>a.map(p=>[p[0]*k,p[1]*k,p[2]]));if(Math.abs(k-1)>.01)regrid();paintPad()}strip();ui()}
 // 화면 폭이 바뀌면 칸 배치가 달라지므로 획을 원래 칸으로 옮긴다
 function regrid(){const c=cells();pens=ln.atoms.map((a,n)=>{const[k]=ln.lab[n],[x,y,w,h]=ln.cells[k],[X,Y,W,H]=c[k];return a.map(p=>[X+(p[0]-x)*W/w,Y+(p[1]-y)*H/h,p[2]])})}
 function cells(){const n=[...L.lines[cur].text].length,c=Math.max(3,Math.min(n,Math.floor(pad.W/92))),w=pad.W/c,h=Math.min(w*1.05,120);return[...Array(n).keys()].map(i=>[i%c*w+3,(i/c|0)*(h+24)+22,w-6,h])}
