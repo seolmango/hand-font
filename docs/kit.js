@@ -1,6 +1,7 @@
 // 확인을 마친 줄 -> 자모 조각 -> 어떤 글자든 조합. 좌표는 폰트 단위(UPM 1000, y는 위로).
 import { GROUP_OF, LOOSE, layout, shapes, split } from './hangul.js';
 import { bbox, fitLine, median, pct, simplify } from './split.js';
+import { compose, gridCells, inkOf, measure } from './symbols.js';
 
 const HANGUL_H = 860, HANGUL_MID = 340, HPX = 170;
 const clip = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -89,23 +90,6 @@ export function outline(strokes, f, pen, cx, oy, s) {
   return out;
 }
 
-/** 칸에 쓴 글자들 -> {cells: [[줄, 칸, 글자, 획들, 상자]], cap: 칸 높이에 대한 대문자 키} */
-export function gridCells(lines) {
-  const cells = [], caps = [];
-  for (const ln of lines) if (ln.kind === 'grid') {
-    const by = new Map(), text = [...ln.text];
-    ln.atoms.forEach((q, n) => { const l = ln.lab[n]; if (!l) return; if (!by.has(l[0])) by.set(l[0], []); by.get(l[0]).push(q); });
-    for (const [k, qs] of by) {
-      const b = bbox(...qs), cap = /[A-Z0-9]/.test(text[k]), h = ln.cells[k][3];
-      cells.push([ln, k, text[k], qs, b]);
-      if (cap) caps.push((b[3] - b[1]) / h);
-    }
-  }
-  // 칸 크기가 줄마다 다를 수 있으므로 대문자 키는 칸에 대한 비율로 잰다
-  const cap = caps.length > 4 ? median(caps) : .5;
-  return { cells, cap };
-}
-
 /** 확인을 마친 줄들 -> {letters: [{sid, ch, parts: {역할: 윤곽선}}], words: Map, style}. width: 펜 굵기(1/1000 em) */
 export function collect(lines, width) {
   const rows = [], hs = [], letters = [], words = new Map(), gaps = [], spaces = [], wob = [];
@@ -149,7 +133,7 @@ export function collect(lines, width) {
       k = e + 1;
     }
   }
-  const { cells, cap } = gridCells(lines);
+  const got = gridCells(lines), { cells, cap } = got;
   for (const [ln, k, ch, qs, b] of cells) {
     const [, y, , h] = ln.cells[k], cx = (b[0] + b[2]) / 2;
     if (LOOSE.includes(ch)) {
@@ -163,6 +147,11 @@ export function collect(lines, width) {
       if (n >= 0) for (const [set, up] of [[SUP, 330], [SUB, -130]]) if ([...set][n] !== ' ')
         letters.push({ sid: `${ln.id}:${k}${up}`, ch: [...set][n], parts: { 1: outline(qs, g, width * .8 / t, cx, y + .72 * h + up / t / g, t) } });
     }
+  }
+  // 영문과 숫자를 어지간히 쓴 뒤에는 안 쓴 기호를 그 글씨로 짜 맞춘다
+  if (cells.length > 60) {
+    const ink = inkOf(got), z = 640 / HPX;
+    for (const ch of compose(ink, measure(ink))) letters.push({ sid: 'auto:' + ch, ch, parts: { 1: outline(ink.get(ch), 1 / z, width / z, 0, 0, z) } });
   }
   const style = rows.length >= 3 && gaps.length && spaces.length ? {
     wobble: clip(wob.length ? mean(wob) : .03, .005, .1), gap: clip(median(gaps), -.05, .22),
@@ -300,7 +289,7 @@ function oddness(role, j, piece) {
   return best / big + (role === 2 ? 0 : 2 * Math.max(0, .4 - Math.min(w, h) / big));   // 납작한 자음은 잘못 잘린 조각이다
 }
 
-const ALIAS = { '–': '-', '—': '-', '−': '-', '～': '~', '“': '"', '”': '"', '‘': "'", '’': "'", '‚': ',', '′': "'", '″': '"', '∙': '·', '⋅': '·', '∼': '~', '∣': '|', '∕': '/', '∗': '*', '∶': ':', 'µ': 'μ', '∆': 'Δ', '\u2126': 'Ω' };
+const ALIAS = { '。': '.', '、': ',', '・': '·', '‑': '-', '―': '-', '–': '-', '—': '-', '−': '-', '～': '~', '“': '"', '”': '"', '‘': "'", '’': "'", '‚': ',', '′': "'", '″': '"', '∙': '·', '⋅': '·', '∼': '~', '∣': '|', '∕': '/', '∗': '*', '∶': ':', 'µ': 'μ', '∆': 'Δ', '\u2126': 'Ω' };
 const push = (o, k, v) => { if (o.has(k)) o.get(k).push(v); else o.set(k, [v]); };
 
 export class Kit {
@@ -355,6 +344,16 @@ export class Kit {
       this.whole.set(j, [q]);
       this.all.push(q);
     }
+    // 동그라미 자모(㉠)와 전각 문자
+    const ring = this.whole.get('◯')?.[0];
+    if (ring) [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'].forEach((j, i) => {
+      const p = this.whole.get(j)?.[0], ch = String.fromCharCode(0x3260 + i);
+      if (!p || this.whole.has(ch)) return;
+      const k = 430 / Math.max(...p.size), q = new Piece([...ring.contours, ...p.contours.map(c => c.map(v => [v[0] * k, v[1] * k]))], [...ring.center], [...ring.size], { ch });
+      this.whole.set(ch, [q]);
+      this.all.push(q);
+    });
+    for (let i = 33; i < 127; i++) { const a = String.fromCharCode(i), b = String.fromCharCode(i + 0xFEE0); if (this.whole.has(a) && !this.whole.has(b)) this.whole.set(b, this.whole.get(a)); }
     for (const [a, b] of Object.entries(ALIAS)) if (!this.whole.has(a) && this.whole.has(b)) this.whole.set(a, this.whole.get(b));
     if (!this.whole.has('…') && this.whole.has('.')) {
       const p = this.whole.get('.')[0], d = p.size[0] + 130;

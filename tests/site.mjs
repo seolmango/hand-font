@@ -1,5 +1,5 @@
 // test_site.py가 부르는 도우미. 표준 입력의 JSON을 처리해 결과를 표준 출력으로 낸다.
-import { COMMON, LINES, NEEDS, ASCII } from '../docs/hangul.js';
+import { COMMON, LINES, NEEDS, ASCII, PLAIN_GROUP } from '../docs/hangul.js';
 import { Kit, collect } from '../docs/kit.js';
 import { buildMath, radical } from '../docs/math.js';
 import { learn, splitLine } from '../docs/split.js';
@@ -10,7 +10,7 @@ let text = '';
 for await (const c of process.stdin) text += c;
 const d = JSON.parse(text), tryOr = f => { try { return f(); } catch (e) { return { error: e.message }; } };
 const out = {
-  const: () => ({ lines: LINES, needs: NEEDS, ascii: ASCII, common: [...COMMON].join('') }),
+  const: () => ({ lines: LINES, needs: NEEDS, ascii: ASCII, plain: PLAIN_GROUP, common: [...COMMON].join('') }),
   split: () => d.items.map(({ strokes, text }) => tryOr(() => splitLine(strokes, text))),
   build: () => {
     const b = readBackup(d.file), c = collect(b.lines.filter(l => l.ok), b.opts?.width ?? 46), r = build(new Kit({ ...c, paper: b.paper }), d.info ?? {});

@@ -1,5 +1,5 @@
 // 쓴 글씨를 이 브라우저(IndexedDB)에 저장하고, 계산은 worker에 맡긴다. 밖으로 보내는 것은 없다.
-import { ASCII, LINES, NEEDS, split } from './hangul.js';
+import { ASCII, LINES, NEEDS, split, PLAIN_GROUP } from './hangul.js';
 import { bbox, tidy } from './split.js';
 import { INFO, cleanInfo } from './ttf.js';
 
@@ -139,7 +139,7 @@ export function list() {
     opts: meta.opts, info: meta.info, exported: meta.exported, paper: paper?.letters.length || 0,
     miss: NEEDS.filter(([r, j]) => !have.has(r + j)).map(([r, j]) => ['', '초성', '중성', '종성'][r] + ' ' + j),
     misschars: [...ASCII].filter(c => !got.has(c)).join(''),
-    letters: [...got].some(c => /[A-Za-z0-9]/.test(c)), font: status('font', font), math: status('math', math),
+    plain: PLAIN_GROUP, letters: [...got].some(c => /[A-Za-z0-9]/.test(c)), font: status('font', font), math: status('math', math),
   };
 }
 
@@ -149,7 +149,7 @@ export const setOpts = opts => setMeta({ opts, rev: meta.rev + 1 });
 export const fontBytes = () => font.bytes;
 export const mathBytes = () => math.bytes;
 function status(kind, f) {
-  return jobs[kind] || (f ? { state: 'done', progress: 1, name: f.name, count: f.count, size: f.bytes.length, at: f.at, made: f.made, fresh: f.rev === meta.rev } : { state: 'none', progress: 0 });
+  return jobs[kind] || (f ? { state: 'done', progress: 1, name: f.name, count: f.count, size: f.bytes.length, at: f.at, made: f.made, wrote: f.wrote, fresh: f.rev === meta.rev } : { state: 'none', progress: 0 });
 }
 /** kind: 'font'(일반 폰트) 또는 'math'(수식용 폰트) */
 export async function build(kind, raw, changed) {

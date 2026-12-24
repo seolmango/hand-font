@@ -1,5 +1,5 @@
 // 한 번 연 뒤에는 인터넷 없이도 열리게 한다. 연결되어 있으면 늘 새 파일을 먼저 쓴다.
-const NAME = 'hand-font', FILES = ['./', 'app.js', 'store.js', 'worker.js', 'hangul.js', 'split.js', 'kit.js', 'math.js', 'ttf.js', 'icon.svg', 'manifest.webmanifest'];
+const NAME = 'hand-font', FILES = ['./', 'app.js', 'store.js', 'worker.js', 'hangul.js', 'split.js', 'kit.js', 'math.js', 'symbols.js', 'guide.woff', 'ttf.js', 'icon.svg', 'manifest.webmanifest'];
 addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(clients.claim()));
 addEventListener('fetch', e => {

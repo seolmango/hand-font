@@ -50,7 +50,11 @@ class Site(unittest.TestCase):
         self.assertEqual(ASCII - {c for ln in core if ln["kind"] == "grid" for c in ln["text"]}, set())
         self.assertEqual(len(self.c["common"]), 2350)
         ids = json.dumps([[ln["id"], ln["text"]] for ln in self.c["lines"]], ensure_ascii=False)
-        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "814bba2e629f559a")
+        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "331c4fa9c47aa009")
+        marks = [c for ln in self.c["lines"] if ln["kind"] == "grid" and not ln["core"] for c in ln["text"]]
+        self.assertEqual(len(marks), len(set(marks)))
+        guide = set(TTFont(HERE.parent / "docs/guide.woff").getBestCmap())      # 견본 글꼴에 없는 것은 기기 글꼴에 흔한 기호뿐이다
+        self.assertEqual({c for c in marks if ord(c) not in guide}, set("₩℃℉☏☜☞♬✔✕✗〈〉《》「」『』【】〔〕"))
 
     def test_late_stroke(self):
         """빠뜨린 획을 맨 나중에 써도 제 글자를 찾아간다."""
@@ -94,15 +98,37 @@ class Site(unittest.TestCase):
         name = lambda i, lang: f["name"].getName(i, 3, 1, lang).toUnicode()
         self.assertEqual((name(1, 0x412), name(1, 0x409), name(5, 0x409), name(9, 0x412)), ("시험", "Test Pen", "Version 2.500", "홍길동"))
 
-    def test_math(self):
-        """영문, 숫자, 기호만 쓰면 수식용 폰트가 나온다. Word는 연산자가 빠지면 네모를 그리므로 모두 있어야 한다."""
+    def grids(self, core):
+        """칸에 쓰는 줄을 채운 자료. core면 꼭 쓸 줄만"""
         ls = []
         for ln in self.c["lines"]:
-            if ln["kind"] == "grid" and ln["core"]:
+            if ln["kind"] == "grid" and (ln["core"] or not core):
                 st = [s.tolist() for s in in_cells(ln["text"])]
                 ls.append(dict(id=ln["id"], text=ln["text"], kind="grid", w=1200, h=130, ok=True, cells=cells(ln["text"]), atoms=st,
                                src=list(range(len(st))), lab=[[k, 1] for k in range(len(st))]))
-        r = js(op="math", file=backup(ls), info=dict(name="시험", name_en="Test Pen"))
+        return ls
+
+    def test_plain_symbols(self):
+        """영문, 숫자, 기호만 써도 일반 글에 쓰는 기호와 악센트 붙은 글자가 함께 만들어진다."""
+        b = js(op="build", file=backup(self.grids(True)))
+        have = {chr(c) for c in TTFont(io.BytesIO(base64.b64decode(b["ttf"])), checkChecksums=2).getBestCmap()}
+        want = set("①⑩⑳ⓐⒷ⑴ⅠⅣⅫⅳ㎜㎝㎞㎏㎡㎥㏄℃℉½¼¾éèêëñüößåçøžşłæœÀÉÑÜẹắệ「」『』《》〈〉【】〔〕©®™§¶†‡•№※○●□■△▲▽▼◇◆☆★♡♥♠♣♦♪♫✓✔£¥¢€₩«»¿¡ªº‰°×÷±≠≤≥→←↑↓∞√。、！？Ａｚ０")
+        self.assertEqual(want - have, set())
+
+    def test_math_written(self):
+        """수식용 기호를 모두 쓰면 그리스 문자와 특수 글자까지 다 직접 쓴 글씨로 들어간다."""
+        r = js(op="math", file=backup(self.grids(False)))
+        marks = {c for ln in self.c["lines"] if ln["kind"] == "grid" for c in ln["text"] if ln["core"] or ln["group"] != self.c["plain"]}
+        cm = TTFont(io.BytesIO(base64.b64decode(r["ttf"])), checkChecksums=2).getBestCmap()
+        self.assertEqual({c for c in marks if ord(c) not in cm}, set())
+        self.assertEqual((r["made"], r["wrote"]), ("", sum(ln["core"] is False and ln["kind"] == "grid" and ln["group"] != self.c["plain"] and len(ln["text"]) for ln in self.c["lines"])))
+        # Word는 그리스 문자를 기울임꼴 자리의 글자로 바꿔서 찾는다
+        self.assertEqual({hex(c) for c in [*range(0x1D6FC, 0x1D71C), *range(0x1D6E4, 0x1D6FA)] if c not in cm and c not in (0x1D6F3,)}
+                         - {hex(0x1D6E2 + i) for i in range(25) if chr(0x391 + i) in "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ"}, set())
+
+    def test_math(self):
+        """영문, 숫자, 기호만 쓰면 수식용 폰트가 나온다. Word는 연산자가 빠지면 네모를 그리므로 모두 있어야 한다."""
+        r = js(op="math", file=backup(self.grids(True)), info=dict(name="시험", name_en="Test Pen"))
         self.assertIn("√", r["made"])
         f = TTFont(io.BytesIO(base64.b64decode(r["ttf"])), checkChecksums=2)
         cm, glyf = f.getBestCmap(), f["glyf"]
@@ -112,6 +138,8 @@ class Site(unittest.TestCase):
         f.save(io.BytesIO())
         self.assertEqual(f["name"].getName(1, 3, 1, 0x412).toUnicode(), "시험 Math")
         need = ASCII | set("−±∓×÷≠≈≡≅≤≥≪≫∴∵⊥∠∝∈∉⊂⊃⊆⊇∪∩∧∨¬⊕⊗∥→←↔⇒⇐⇔↑↓√∑∏∫∮⋯⌊⌋⌈⌉⟨⟩ℝ")
+        need |= {c for ln in self.c["lines"] if ln.get("group") in ("연산자", "관계 기호", "부정 기호", "화살표", "겹줄 글자") for c in ln["text"]}
+        need |= set("∐∬∭∯∰⋀⋁⋂⋃⨀⨁⨂⨃⨄⨅⨆⟦⟧‖⋮⋱⋰′″‴∛∜∁")
         need |= {chr(0x1D434 + i) for i in range(26)} | {chr(0x1D44E + i) for i in range(26) if i != 7} | {"ℎ", "\u0302", "\u0305", "\u20d7"}
         self.assertEqual({c for c in need if ord(c) not in cm}, set())
         m = f["MATH"].table

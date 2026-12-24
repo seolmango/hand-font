@@ -45,6 +45,9 @@ canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;curs
 #prompt{font-size:28px;font-weight:700;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
 #hint{min-height:1.6em;margin-bottom:10px}
 #pad{width:100%;max-width:none;margin:0 0 12px;background:var(--paper);border-radius:8px;-webkit-user-select:none;user-select:none}
+@font-face{font-family:guide;src:url(guide.woff)}
+.strip .sym{font-family:guide,"Malgun Gothic",sans-serif;font-size:17px;padding:3px 10px}
+.strip details{flex-basis:100%;margin-top:10px}.strip summary{cursor:pointer;font-size:14px;padding:4px 0}.strip details>div{display:flex;flex-wrap:wrap;gap:5px}
 .mtry{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px;overflow-x:auto;font-size:30px}.mtry math{font-family:minemath,math;margin:10px 0}
 .tiles{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}
 .tiles button{padding:4px 6px 6px;text-align:center;border-width:2px}
@@ -91,7 +94,7 @@ canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;curs
 Hello 123 (가나다) 50%!</textarea>
 <p class="sub">글자마다 모양이 최대 3벌씩 번갈아 나오고, 이어 쓴 말은 이어진 채로 나옵니다. Word에서는 글꼴 창의 고급 탭에서 ‘문맥에 맞는 대체 사용’과 표준 합자를 켜야 보입니다.</p></div>
 <h2 style="font-size:17px;margin-top:34px">Word 수식용 폰트</h2>
-<p>Word의 수식 편집기에서 쓰는 폰트입니다. 분수, 근호, 괄호가 내용에 맞춰 커집니다. 일반 폰트와 따로 저장하고 설치합니다.</p>
+<p>Word의 수식 편집기에서 쓰는 폰트입니다. 분수, 근호, 괄호가 내용에 맞춰 커집니다. 일반 폰트와 따로 저장하고 설치합니다. 쓰기의 ‘수식 폰트용 기호’를 채울수록 내 글씨가 늘어나고, 안 쓴 연산자는 쓰신 다른 글자로 짜 맞춥니다.</p>
 <div class="row"><button class="main big" id="mbuild">수식 폰트 만들기</button><button class="big" id="mttf" hidden>수식 TTF 저장</button></div>
 <p class="sub" id="minfo" style="margin:14px 0" aria-live="polite"></p>
 <div id="mtry" hidden><div class="mtry">
