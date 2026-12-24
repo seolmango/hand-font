@@ -70,17 +70,22 @@ const after=async r=>{ln=r;$('#ze').close();note='';await list();fit();ui()};
 async function zok(){try{await after(await store.edit(ln.id,Z,false,Z.k))}catch(e){zui(e.message)}}
 async function zre(){try{await after(await store.rewrite(ln.id,Z.k,Z.pens.map(round)))}catch(e){zui(e.message)}}
 // 폰트
-let face,shown;const INFO=['name','name_en','version','designer','copyright','license','description'];
+let face,shown,mface,mshown;const INFO=['name','name_en','version','designer','copyright','license','description'];
+const told=j=>j.state==='error'?'만들지 못했습니다: '+j.error:j.state==='running'?'만드는 중입니다.':j.state==='done'?`${j.count.toLocaleString()}자, ${j.size<1e6?Math.ceil(j.size/1024)+'KB':(j.size/1048576).toFixed(1)+'MB'}`+(j.fresh?'':' · 이후에 글씨가 바뀌었으니 다시 만들어 주세요.'):'';
+function mathUI(){const j=L.math;$('#mbuild').disabled=j.state==='running'||!L.letters;$('#mttf').hidden=j.state!=='done';
+$('#minfo').textContent=!L.letters?'영문과 숫자 칸을 먼저 써 주세요.':told(j)+(j.state==='done'&&j.made?` · 아직 쓰지 않은 ${[...j.made].join(' ')} 등은 쓰신 다른 글자로 짜 맞췄습니다. 쓰기의 ‘수식과 특수 기호’에 직접 쓰고 다시 만들면 바뀝니다.`:'');
+if(j.state==='done'&&mshown!==j.at){mshown=j.at;const f=new FontFace('minemath',store.mathBytes().slice().buffer);f.load().then(()=>{if(mface)document.fonts.delete(mface);document.fonts.add(mface=f);$('#mtry').hidden=false}).catch(()=>$('#minfo').textContent='폰트 미리보기를 불러오지 못했습니다.')}}
 function fontUI(){const j=L.font,core=L.lines.filter(l=>l.kind==='line'&&l.core),left=core.filter(l=>l.state!=='done').length,any=L.paper&&$('#paper').checked||L.lines.some(l=>l.state==='done'||l.kind==='grid'&&l.state==='check');
 $('#ready').textContent=!any?'아직 쓴 글씨가 없습니다.':!L.miss.length&&!L.misschars?'한글 11,172자와 영문, 숫자, 기호를 모두 만들 수 있습니다.':L.paper&&$('#paper').checked?`꼭 써야 하는 문장이 ${left}개 남았습니다. 지금 만들면 모자란 부분은 종이에 쓴 글씨로 채웁니다.`:`꼭 써야 하는 문장이 ${left}개 남았습니다. 지금 만들면 일부 글자가 빠집니다.`+(L.miss.length?` 아직 없는 자모: ${L.miss.slice(0,12).join(', ')}${L.miss.length>12?' 등':''}.`:'')+(L.misschars?` 아직 없는 글자: ${L.misschars}`:'');
 $('#paper').hidden=$('#paperl').hidden=!L.paper;$('#prog').hidden=j.state!=='running';$('#prog').value=j.progress;$('#build').disabled=j.state==='running'||!any;$('#ttf').hidden=j.state!=='done';
-$('#finfo').textContent=j.state==='error'?'만들지 못했습니다: '+j.error:j.state==='running'?'만드는 중입니다.':j.state==='done'?`${j.count.toLocaleString()}자, ${j.size<1e6?Math.ceil(j.size/1024)+'KB':(j.size/1048576).toFixed(1)+'MB'}`+(j.fresh?'':' · 이후에 글씨가 바뀌었으니 다시 만들어 주세요.'):'';
+$('#finfo').textContent=told(j);mathUI();
 if(j.state==='done'&&shown!==j.at){shown=j.at;const f=new FontFace('mine',store.fontBytes().slice().buffer);f.load().then(()=>{if(face)document.fonts.delete(face);document.fonts.add(face=f);$('#trybox').hidden=false}).catch(()=>$('#finfo').textContent='폰트 미리보기를 불러오지 못했습니다.')}}
 const opts=async()=>{await store.setOpts({width:+$('#width').value,paper:$('#paper').checked});await list()};$('#width').onchange=$('#paper').onchange=opts;
 $('#tsize').oninput=e=>$('#try').style.fontSize=e.target.value+'px';
-$('#build').onclick=async()=>{const info={};for(const k of INFO)info[k]=$('#i-'+k).value;try{await store.build(info,list)}catch(e){$('#finfo').textContent=e.message;return}await list()};
+const make=(kind,at)=>async()=>{const info={};for(const k of INFO)info[k]=$('#i-'+k).value;try{await store.build(kind,info,list)}catch(e){$(at).textContent=e.message;return}await list()};$('#build').onclick=make('font','#finfo');$('#mbuild').onclick=make('math','#minfo');
 function save(data,name,type){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type}));a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 $('#ttf').onclick=()=>save(store.fontBytes(),L.font.name.replace(/\s+/g,'_')+'.ttf','font/ttf');
+$('#mttf').onclick=()=>save(store.mathBytes(),L.math.name.replace(/\s+/g,'_')+'.ttf','font/ttf');
 // 보관
 function keepUI(){const n=L.lines.filter(l=>l.state!=='none').length,p=L.paper;$('#kinfo').textContent=n||p?`지금 있는 글씨: 화면에 쓴 ${n}줄${p?`, 종이에 쓴 ${p}자`:''}. `+(L.exported?`마지막으로 내보낸 날: ${new Date(L.exported).toLocaleDateString('ko-KR')}`:'아직 내보낸 적이 없습니다.'):'아직 쓴 글씨가 없습니다.';$('#export').disabled=!n&&!p}
 function form(){$('#width').value=L.opts.width;$('#paper').checked=L.opts.paper;for(const k of INFO)$('#i-'+k).value=L.info[k];fontUI()}

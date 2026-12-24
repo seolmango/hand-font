@@ -45,6 +45,7 @@ canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;curs
 #prompt{font-size:28px;font-weight:700;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}
 #hint{min-height:1.6em;margin-bottom:10px}
 #pad{width:100%;max-width:none;margin:0 0 12px;background:var(--paper);border-radius:8px;-webkit-user-select:none;user-select:none}
+.mtry{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px;overflow-x:auto;font-size:30px}.mtry math{font-family:minemath,math;margin:10px 0}
 .tiles{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}
 .tiles button{padding:4px 6px 6px;text-align:center;border-width:2px}
 .tiles span{display:block;font-size:16px;line-height:1.5;color:var(--sub)}
@@ -88,7 +89,15 @@ canvas{border:1px solid var(--line);width:min(480px,82vw);touch-action:none;curs
 <div id="trybox" hidden><div class="row" style="margin-bottom:8px"><label for="tsize">미리보기 크기</label><input type="range" id="tsize" min="16" max="90" value="40" style="accent-color:var(--pen)"></div>
 <textarea class="try" id="try" aria-label="폰트 미리 써 보기" spellcheck="false">여기에 직접 써 보세요. 안녕 안녕 안녕
 Hello 123 (가나다) 50%!</textarea>
-<p class="sub">글자마다 모양이 최대 3벌씩 번갈아 나오고, 이어 쓴 말은 이어진 채로 나옵니다. Word에서는 글꼴 창의 고급 탭에서 ‘문맥에 맞는 대체 사용’과 표준 합자를 켜야 보입니다.</p></div></section>
+<p class="sub">글자마다 모양이 최대 3벌씩 번갈아 나오고, 이어 쓴 말은 이어진 채로 나옵니다. Word에서는 글꼴 창의 고급 탭에서 ‘문맥에 맞는 대체 사용’과 표준 합자를 켜야 보입니다.</p></div>
+<h2 style="font-size:17px;margin-top:34px">Word 수식용 폰트</h2>
+<p>Word의 수식 편집기에서 쓰는 폰트입니다. 분수, 근호, 괄호가 내용에 맞춰 커집니다. 일반 폰트와 따로 저장하고 설치합니다.</p>
+<div class="row"><button class="main big" id="mbuild">수식 폰트 만들기</button><button class="big" id="mttf" hidden>수식 TTF 저장</button></div>
+<p class="sub" id="minfo" style="margin:14px 0" aria-live="polite"></p>
+<div id="mtry" hidden><div class="mtry">
+<math display="block"><mi>x</mi><mo>=</mo><mfrac><mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math>
+<math display="block"><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mi>k</mi><mn>2</mn></msup><mo>≤</mo><msubsup><mo>∫</mo><mn>0</mn><mn>1</mn></msubsup><mrow><mo>(</mo><mn>1</mn><mo>+</mo><mfrac><mi>x</mi><mi>y</mi></mfrac><mo>)</mo></mrow><mi>d</mi><mi>x</mi></math></div>
+<p class="sub">Word에서 쓰기: TTF를 설치하고 Word를 다시 연 뒤, 수식을 눌러 나오는 수식 탭에서 변환 묶음 오른쪽 아래의 작은 화살표를 누르고 기본 글꼴을 이 폰트로 바꿉니다. 이미 쓴 수식은 선택해서 글꼴을 바꾸면 됩니다. 분수 선과 근호의 윗줄은 Word가 직접 그어 반듯하게 나옵니다.</p></div></section>
 <section id="keep" hidden>
 <h2>쓴 글씨 보관</h2>
 <p>쓴 글씨는 이 기기의 이 브라우저에만 있고 어디로도 보내지 않습니다. 인터넷 사용 기록을 지우거나 오래 열지 않으면 브라우저가 지울 수도 있으니, 다 쓰면 파일로 내보내 두세요.</p>

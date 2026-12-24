@@ -15,7 +15,7 @@ export function cleanInfo(d) {
   return out;
 }
 
-class Bytes {
+export class Bytes {
   constructor(n = 256) { this.b = new Uint8Array(n); this.v = new DataView(this.b.buffer); this.n = 0; }
   room(k) {
     if (this.n + k <= this.b.length) return;
@@ -39,7 +39,7 @@ class Bytes {
 
 // ---- 글리프 ----
 const R = Math.round;
-function simple(cs, on = false) {
+export function simple(cs, on = false) {
   const pts = [], ends = [];
   for (const c of cs) { for (const p of c) pts.push([R(p[0]), R(p[1])]); ends.push(pts.length - 1); }
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -66,6 +66,9 @@ function simple(cs, on = false) {
   }
   return { data: o.add(X).add(Y).pad(4).done(), box, np: pts.length, nc: cs.length };
 }
+/** 없는 글자 자리에 나오는 네모와 빈칸 */
+export const BOX = simple([[[60, -60], [60, 740], [540, 740], [540, -60]], [[110, -10], [490, -10], [490, 690], [110, 690]]], true);
+export const BLANK = { data: new Uint8Array(0), box: [0, 0, 0, 0] };
 const f2 = v => R(v * 16384);
 function composite(parts, box) {
   const o = new Bytes(64).u16(-1, ...box);
@@ -98,7 +101,7 @@ function variant(kit, ch, v, normal) {
 
 // ---- 표 ----
 /** 글리프 번호 목록 -> Coverage. 이어진 번호가 많으면 구간으로 적는다. */
-function coverage(gids) {
+export function coverage(gids) {
   const g = [...new Set(gids)].sort((a, b) => a - b), runs = [];
   g.forEach((x, i) => { if (i && x === g[i - 1] + 1) runs.at(-1)[1] = x; else runs.push([x, x, i]); });
   const o = new Bytes();
@@ -106,7 +109,7 @@ function coverage(gids) {
   return o;
 }
 /** 머리(offsets 자리를 비운 채)와 딸린 덩어리들을 붙인다. head(o, offs)가 머리를 적는다. */
-function table(kids, head) {
+export function table(kids, head) {
   const size = head(new Bytes(), kids.map(() => 0)).n, offs = [];
   let at = size;
   for (const k of kids) { offs.push(at); at += k.n; }
@@ -146,12 +149,19 @@ function gsub(first, base, alts, ligs) {
 }
 
 function cmap(map) {
-  const codes = [...map.keys()].sort((a, b) => a - b), segs = [];
-  for (const c of codes) { const s = segs.at(-1), g = map.get(c); if (s && c === s[1] + 1 && g - c === s[2]) s[1] = c; else segs.push([c, c, g - c]); }
+  const codes = [...map.keys()].sort((a, b) => a - b), segs = [], far = codes.at(-1) > 0xFFFF, long = [];
+  for (const c of codes) {
+    const g = map.get(c), s = segs.at(-1), t = long.at(-1);
+    if (c < 0xFFFF) { if (s && c === s[1] + 1 && g - c === s[2]) s[1] = c; else segs.push([c, c, g - c]); }
+    if (t && c === t[1] + 1 && g - c === t[2] - t[0]) t[1] = c; else long.push([c, c, g]);
+  }
   segs.push([0xFFFF, 0xFFFF, 1]);
   const n = segs.length, e = Math.floor(Math.log2(n)), r = 2 * 2 ** e;
   const sub = new Bytes().u16(4, 16 + 8 * n, 0, 2 * n, r, e, 2 * n - r, ...segs.map(s => s[1]), 0, ...segs.map(s => s[0]), ...segs.map(s => s[2] & 65535), ...segs.map(() => 0));
-  return new Bytes().u16(0, 2, 0, 3).u32(20).u16(3, 1).u32(20).add(sub);
+  if (!far) return new Bytes().u16(0, 2, 0, 3).u32(20).u16(3, 1).u32(20).add(sub);
+  const at = 28 + sub.pad(4).n;                                 // U+FFFF를 넘는 글자는 12번 형식에만 담긴다
+  const all = new Bytes().u16(12, 0).u32(16 + 12 * long.length, 0, long.length, ...long.flat());
+  return new Bytes().u16(0, 3, 0, 3).u32(28).u16(3, 1).u32(28).u16(3, 10).u32(at).add(sub).add(all);
 }
 
 function nameTable(info, ver, now) {
@@ -166,7 +176,47 @@ function nameTable(info, ver, now) {
 }
 
 // 폰트가 담는 유니코드 구역 [비트, 처음, 끝]
-const RANGES = [[0, 0x20, 0x7E], [1, 0xA0, 0xFF], [7, 0x370, 0x3FF], [31, 0x2000, 0x206F], [32, 0x2070, 0x209F], [33, 0x20A0, 0x20CF], [35, 0x2100, 0x214F], [37, 0x2190, 0x21FF], [38, 0x2200, 0x22FF], [45, 0x25A0, 0x25FF], [46, 0x2600, 0x26FF], [48, 0x3000, 0x303F], [52, 0x3130, 0x318F], [56, 0xAC00, 0xD7AF], [68, 0xFF00, 0xFFEF]];
+const RANGES = [[0, 0x20, 0x7E], [1, 0xA0, 0xFF], [6, 0x300, 0x36F], [7, 0x370, 0x3FF], [31, 0x2000, 0x206F], [32, 0x2070, 0x209F], [33, 0x20A0, 0x20CF], [34, 0x20D0, 0x20FF], [35, 0x2100, 0x214F], [37, 0x2190, 0x21FF], [38, 0x2200, 0x22FF], [39, 0x2300, 0x23FF], [45, 0x25A0, 0x25FF], [46, 0x2600, 0x26FF], [48, 0x3000, 0x303F], [52, 0x3130, 0x318F], [56, 0xAC00, 0xD7AF], [57, 0x10000, 0x10FFFF], [68, 0xFF00, 0xFFEF], [89, 0x1D400, 0x1D7FF]];
+
+/** 글리프와 글자 대응표 -> 폰트 파일. extra는 GSUB, MATH처럼 덧붙일 표 */
+export function pack({ glyphs, adv, map, info, extra, korean = true }) {
+  const T = { ...extra }, parts = glyphs.filter(g => g.np), glyf = new Bytes(1 << 20), loca = new Bytes(4 * glyphs.length + 4), hmtx = new Bytes(4 * glyphs.length);
+  const all = [1e9, 1e9, -1e9, -1e9];
+  let rsb = 1e9;
+  glyphs.forEach((g, i) => {
+    loca.u32(glyf.n);
+    glyf.add(g.data);
+    hmtx.u16(adv[i], g.box[0]);
+    if (!g.data.length) return;
+    [0, 1].forEach(k => { all[k] = Math.min(all[k], g.box[k]); all[k + 2] = Math.max(all[k + 2], g.box[k + 2]); });
+    rsb = Math.min(rsb, adv[i] - g.box[2]);
+  });
+  loca.u32(glyf.n);
+  const [major, minor = '0'] = info.version.split('.'), ver = `${+major}.${minor.padEnd(3, '0')}`, now = Math.floor(Date.now() / 1000);
+  const stamp = now + 2082844800, np = Math.max(8, ...parts.map(g => g.np)), nc = Math.max(2, ...parts.map(g => g.nc)), advMax = Math.max(...adv);
+  T.head = new Bytes().u16(1, 0).u32(R(+ver * 65536), 0, 0x5F0F3CF5).u16(3, 1000).u32(Math.floor(stamp / 2 ** 32), stamp, Math.floor(stamp / 2 ** 32), stamp).u16(...all, 0, 8, 2, 1, 0);
+  T.hhea = new Bytes().u16(1, 0, 950, -250, 0, advMax, all[0], rsb, all[2], 1, 0, 0, 0, 0, 0, 0, 0, glyphs.length);
+  T.maxp = new Bytes().u16(1, 0, glyphs.length, np, nc, 3 * np, 3 * nc, 1, 0, 0, 0, 0, 0, 0, 3, 1);
+  const uni = [0, 0, 0, 0], codes = [...map.keys()], used = adv.filter(Boolean);
+  for (const [bit, a, b] of RANGES) if (codes.some(c => c >= a && c <= b)) uni[bit >> 5] |= 1 << (bit & 31);
+  T['OS/2'] = new Bytes().u16(4, R(used.reduce((s, v) => s + v, 0) / used.length), 400, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, 50, 300, 0).u8(...new Array(10).fill(0)).u32(...uni).tag('HAND')
+    .u16(0x40, Math.min(...codes), Math.min(0xFFFF, Math.max(...codes)), 950, -250, 100, 1050, 350).u32(korean ? 1 | 1 << 19 : 1, 0).u16(480, 680, 0, 32, 4);
+  T.hmtx = hmtx;
+  T.cmap = cmap(map);
+  T.loca = loca;
+  T.glyf = glyf;
+  T.name = nameTable(info, ver, now);
+  T.post = new Bytes().u16(3, 0, 0, 0, -100, 50).u32(0, 0, 0, 0, 0);
+  const tags = Object.keys(T).sort((a, b) => a < b ? -1 : 1), n = tags.length, e = Math.floor(Math.log2(n)), sr = 16 * 2 ** e;
+  const sum = b => { const v = new DataView(b.buffer, b.byteOffset, b.length); let s = 0; for (let i = 0; i < b.length; i += 4) s = s + v.getUint32(i) >>> 0; return s; };
+  const file = new Bytes(glyf.n * 2).u32(0x10000).u16(n, sr, e, 16 * n - sr);
+  let at = 12 + 16 * n;
+  for (const t of tags) { const len = T[t].n; T[t].pad(4); file.tag(t).u32(sum(T[t].done().slice()), at, len); T[t].at = at; at += T[t].n; }
+  for (const t of tags) file.add(T[t]);
+  file.pad(4);
+  file.v.setUint32(T.head.at + 8, 0xB1B0AFBA - sum(file.done().slice()) >>> 0);
+  return file.done().slice();
+}
 
 /** -> {bytes, count} */
 export function build(kit, rawInfo, progress = () => {}) {
@@ -178,10 +228,9 @@ export function build(kit, rawInfo, progress = () => {}) {
   }
   if (!chars.length) throw Error('폰트로 만들 글자가 없습니다.');
   const gap = clip(kit.style.gap, -.05, .22) * 1000, glyphs = [], adv = [], put = (g, w) => { glyphs.push(g); adv.push(R(w)); return glyphs.length - 1; };
-  put(simple([[[60, -60], [60, 740], [540, 740], [540, -60]], [[110, -10], [490, -10], [490, 690], [110, 690]]], true), 600);
-  put({ data: new Uint8Array(0), box: [0, 0, 0, 0] }, clip(kit.style.word_gap * 1000 - gap, 180, 900));
+  put(BOX, 600);
+  put(BLANK, clip(kit.style.word_gap * 1000 - gap, 180, 900));
   for (const p of kit.all) p.gid = put(simple(p.contours), 0);
-  const parts = glyphs.slice(2);
 
   const one = (ch, v) => {
     const [placed, a, s, dy] = variant(kit, ch, v, normal), c = Math.cos(a) * s, n = Math.sin(a) * s, mid = split(ch) ? HM : 250;
@@ -210,49 +259,13 @@ export function build(kit, rawInfo, progress = () => {}) {
   for (const [t, p] of kit.words) if ([...t].every(c => gidOf.has(c))) {          // 이어 쓴 말은 통째로 한 글리프
     const x = p.size[0] / 2 + gap / 2, g = simple(p.contours.map(c => c.map(q => [q[0] + x, q[1] + p.center[1]])));
     ligs.push({ gid: put(g, Math.max(0, p.size[0] + gap)), parts: [...t].map(c => gidOf.get(c)) });
-    parts.push(g);
   }
   const base = often.map(c => gidOf.get(c)), alts = [layer(often, 1), layer(often, 2)];
   if (glyphs.length > 65000) throw Error('글자 모양이 너무 많아 한 폰트에 담을 수 없습니다.');
 
   const map = new Map(chars.map((c, i) => [c.codePointAt(0), first[i]]));
   for (const c of [0x20, 0xA0, 0x3000]) map.set(c, 1);
-  const T = {}, glyf = new Bytes(1 << 20), loca = new Bytes(4 * glyphs.length + 4), hmtx = new Bytes(4 * glyphs.length);
-  const all = [1e9, 1e9, -1e9, -1e9];
-  let rsb = 1e9;
-  glyphs.forEach((g, i) => {
-    loca.u32(glyf.n);
-    glyf.add(g.data);
-    hmtx.u16(adv[i], g.box[0]);
-    if (!g.data.length) return;
-    [0, 1].forEach(k => { all[k] = Math.min(all[k], g.box[k]); all[k + 2] = Math.max(all[k + 2], g.box[k + 2]); });
-    rsb = Math.min(rsb, adv[i] - g.box[2]);
-  });
-  loca.u32(glyf.n);
-  const [major, minor = '0'] = info.version.split('.'), ver = `${+major}.${minor.padEnd(3, '0')}`, now = Math.floor(Date.now() / 1000);
-  const stamp = now + 2082844800, np = Math.max(8, ...parts.map(g => g.np)), nc = Math.max(2, ...parts.map(g => g.nc)), advMax = Math.max(...adv);
-  T.head = new Bytes().u16(1, 0).u32(R(+ver * 65536), 0, 0x5F0F3CF5).u16(3, 1000).u32(Math.floor(stamp / 2 ** 32), stamp, Math.floor(stamp / 2 ** 32), stamp).u16(...all, 0, 8, 2, 1, 0);
-  T.hhea = new Bytes().u16(1, 0, 950, -250, 0, advMax, all[0], rsb, all[2], 1, 0, 0, 0, 0, 0, 0, 0, glyphs.length);
-  T.maxp = new Bytes().u16(1, 0, glyphs.length, np, nc, 3 * np, 3 * nc, 1, 0, 0, 0, 0, 0, 0, 3, 1);
-  const uni = [0, 0, 0, 0], codes = [...map.keys()], used = adv.filter(Boolean);
-  for (const [bit, a, b] of RANGES) if (codes.some(c => c >= a && c <= b)) uni[bit >> 5] |= 1 << (bit & 31);
-  T['OS/2'] = new Bytes().u16(4, R(used.reduce((s, v) => s + v, 0) / used.length), 400, 5, 0, 650, 600, 0, 75, 650, 600, 0, 350, 50, 300, 0).u8(...new Array(10).fill(0)).u32(...uni).tag('HAND')
-    .u16(0x40, Math.min(...codes), Math.max(...codes), 950, -250, 100, 1050, 350).u32(1 | 1 << 19, 0).u16(480, 680, 0, 32, 4);
-  T.hmtx = hmtx;
-  T.cmap = cmap(map);
-  T.loca = loca;
-  T.glyf = glyf;
-  T.name = nameTable(info, ver, now);
-  T.post = new Bytes().u16(3, 0, 0, 0, -100, 50).u32(0, 0, 0, 0, 0);
-  T.GSUB = gsub(first, base, alts, ligs);
-  const tags = Object.keys(T).sort((a, b) => a < b ? -1 : 1), n = tags.length, e = Math.floor(Math.log2(n)), sr = 16 * 2 ** e;
-  const sum = b => { const v = new DataView(b.buffer, b.byteOffset, b.length); let s = 0; for (let i = 0; i < b.length; i += 4) s = s + v.getUint32(i) >>> 0; return s; };
-  const file = new Bytes(glyf.n * 2).u32(0x10000).u16(n, sr, e, 16 * n - sr);
-  let at = 12 + 16 * n;
-  for (const t of tags) { const len = T[t].n; T[t].pad(4); file.tag(t).u32(sum(T[t].done().slice()), at, len); T[t].at = at; at += T[t].n; }
-  for (const t of tags) file.add(T[t]);
-  file.pad(4);
-  file.v.setUint32(T.head.at + 8, 0xB1B0AFBA - sum(file.done().slice()) >>> 0);
+  const bytes = pack({ glyphs, adv, map, info, extra: { GSUB: gsub(first, base, alts, ligs) } });
   progress(1);
-  return { bytes: file.done().slice(), count: chars.length };
+  return { bytes, count: chars.length };
 }

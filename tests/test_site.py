@@ -1,6 +1,7 @@
 """사이트(docs/)의 계산을 가짜 획의 정답, 그리고 다른 폰트 도구로 검사한다. Node.js가 필요하다."""
 import base64
 import hashlib
+import io
 import json
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
+from fontTools.ttLib import TTFont
 from check_ttf import check
 from fake import FINALS, INITIALS, MEDIALS, cells, fake, in_cells, split
 
@@ -48,7 +50,7 @@ class Site(unittest.TestCase):
         self.assertEqual(ASCII - {c for ln in core if ln["kind"] == "grid" for c in ln["text"]}, set())
         self.assertEqual(len(self.c["common"]), 2350)
         ids = json.dumps([[ln["id"], ln["text"]] for ln in self.c["lines"]], ensure_ascii=False)
-        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "7166e93cf59fb3c5")
+        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "814bba2e629f559a")
 
     def test_late_stroke(self):
         """빠뜨린 획을 맨 나중에 써도 제 글자를 찾아간다."""
@@ -91,6 +93,54 @@ class Site(unittest.TestCase):
         self.assertEqual((ASCII | set(" “”‘’…·ㅋㅠ−²³⁰⁻⁺₀₁₂ⁿ") | {c for ln in self.c["lines"] if ln["kind"] == "grid" for c in ln["text"]}) - {chr(c) for c in have}, set())
         name = lambda i, lang: f["name"].getName(i, 3, 1, lang).toUnicode()
         self.assertEqual((name(1, 0x412), name(1, 0x409), name(5, 0x409), name(9, 0x412)), ("시험", "Test Pen", "Version 2.500", "홍길동"))
+
+    def test_math(self):
+        """영문, 숫자, 기호만 쓰면 수식용 폰트가 나온다. Word는 연산자가 빠지면 네모를 그리므로 모두 있어야 한다."""
+        ls = []
+        for ln in self.c["lines"]:
+            if ln["kind"] == "grid" and ln["core"]:
+                st = [s.tolist() for s in in_cells(ln["text"])]
+                ls.append(dict(id=ln["id"], text=ln["text"], kind="grid", w=1200, h=130, ok=True, cells=cells(ln["text"]), atoms=st,
+                               src=list(range(len(st))), lab=[[k, 1] for k in range(len(st))]))
+        r = js(op="math", file=backup(ls), info=dict(name="시험", name_en="Test Pen"))
+        self.assertIn("√", r["made"])
+        f = TTFont(io.BytesIO(base64.b64decode(r["ttf"])), checkChecksums=2)
+        cm, glyf = f.getBestCmap(), f["glyf"]
+        for t in f.keys():
+            if t != "GlyphOrder":
+                f[t]
+        f.save(io.BytesIO())
+        self.assertEqual(f["name"].getName(1, 3, 1, 0x412).toUnicode(), "시험 Math")
+        need = ASCII | set("−±∓×÷≠≈≡≅≤≥≪≫∴∵⊥∠∝∈∉⊂⊃⊆⊇∪∩∧∨¬⊕⊗∥→←↔⇒⇐⇔↑↓√∑∏∫∮⋯⌊⌋⌈⌉⟨⟩ℝ")
+        need |= {chr(0x1D434 + i) for i in range(26)} | {chr(0x1D44E + i) for i in range(26) if i != 7} | {"ℎ", "\u0302", "\u0305", "\u20d7"}
+        self.assertEqual({c for c in need if ord(c) not in cm}, set())
+        m = f["MATH"].table
+        self.assertEqual(m.MathConstants.FractionRuleThickness.Value, 46)
+        v = m.MathVariants
+        for cov, con, i in ((v.VertGlyphCoverage, v.VertGlyphConstruction, 1), (v.HorizGlyphCoverage, v.HorizGlyphConstruction, 0)):
+            self.assertEqual(len(cov.glyphs), len(con))
+            for g, k in zip(cov.glyphs, con):
+                rec = k.MathGlyphVariantRecord
+                self.assertEqual(rec[0].VariantGlyph, g)
+                a = [q.AdvanceMeasurement for q in rec]
+                self.assertEqual(a, sorted(set(a)), g)
+                for q in rec:
+                    o = glyf[q.VariantGlyph]
+                    self.assertAlmostEqual((o.yMax - o.yMin, o.xMax - o.xMin)[1 - i], q.AdvanceMeasurement, delta=2)
+        tall = {chr(c) for c, g in cm.items() if g in v.VertGlyphCoverage.glyphs}
+        self.assertLessEqual(set("()[]{}|√∑∫"), tall)
+
+    def test_radical_roof(self):
+        """√를 지붕까지 써도 지붕을 떼고, 오른쪽 위 모서리에서 끝난다."""
+        line = lambda *p: np.concatenate([a + (b - a) * np.linspace(0, 1, 12)[:, None] for a, b in zip(np.array(p, float), np.array(p[1:], float))])
+        roof = line((0, 40), (8, 34), (20, 70), (36, 4), (90, 0))
+        one = [roof]
+        two = [line((0, 40), (8, 34), (20, 70), (36, 4)), line((36, 4), (90, 6))]
+        plain = [line((0, 40), (8, 34), (20, 70), (36, 4))]
+        for st in (one, two, plain):
+            q = js(op="radical", strokes=[[[*p, .5] for p in s.tolist()] for s in st])[0]
+            self.assertLess(np.hypot(q[-1][0] - 36, q[-1][1] - 4), 6)
+            self.assertEqual(q[-1][1], min(p[1] for p in q))
 
     def test_partial(self):
         """한 문장만 써도 만들 수 있는 글자로 올바른 파일이 나온다."""

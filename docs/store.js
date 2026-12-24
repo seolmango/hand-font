@@ -6,7 +6,8 @@ import { INFO, cleanInfo } from './ttf.js';
 const BY = new Map(LINES.map(l => [l.id, l])), DOUBT = .16;      // 글자당 나누기 비용이 이보다 크면 확인을 권한다
 const lines = new Map(), syls = t => [...t].filter(c => c !== ' ');
 const drafts = new Map();
-let db, meta = {}, paper = null, font = null, job = null;
+let db, meta = {}, paper = null, font = null, math = null;
+const jobs = {};
 const fresh = () => ({ rev: 0, opts: { width: 46, paper: true }, info: { ...INFO }, exported: 0 });
 
 // ---- 저장소 ----
@@ -33,6 +34,7 @@ export async function open() {
     else if (k === 'meta') meta = { ...meta, ...vals[i] };
     else if (k === 'paper') paper = vals[i];
     else if (k === 'font') font = vals[i];
+    else if (k === 'math') math = vals[i];
   });
 }
 async function putLine(ln, extra = []) {
@@ -137,7 +139,7 @@ export function list() {
     opts: meta.opts, info: meta.info, exported: meta.exported, paper: paper?.letters.length || 0,
     miss: NEEDS.filter(([r, j]) => !have.has(r + j)).map(([r, j]) => ['', '초성', '중성', '종성'][r] + ' ' + j),
     misschars: [...ASCII].filter(c => !got.has(c)).join(''),
-    font: job || (font ? { state: 'done', progress: 1, name: font.name, count: font.count, size: font.bytes.length, at: font.at, fresh: font.rev === meta.rev } : { state: 'none', progress: 0 }),
+    letters: [...got].some(c => /[A-Za-z0-9]/.test(c)), font: status('font', font), math: status('math', math),
   };
 }
 
@@ -145,21 +147,26 @@ export function list() {
 async function setMeta(change) { const m = { ...meta, ...change }; await put([['meta', m]]); meta = m; }
 export const setOpts = opts => setMeta({ opts, rev: meta.rev + 1 });
 export const fontBytes = () => font.bytes;
-export async function build(raw, changed) {
-  if (job?.state === 'running') return;
+export const mathBytes = () => math.bytes;
+function status(kind, f) {
+  return jobs[kind] || (f ? { state: 'done', progress: 1, name: f.name, count: f.count, size: f.bytes.length, at: f.at, made: f.made, fresh: f.rev === meta.rev } : { state: 'none', progress: 0 });
+}
+/** kind: 'font'(일반 폰트) 또는 'math'(수식용 폰트) */
+export async function build(kind, raw, changed) {
+  if (jobs[kind]?.state === 'running') return;
   const info = cleanInfo(raw);
   await setMeta({ info });
-  const rev = meta.rev, use = meta.opts.paper ? paper : null;
-  job = { state: 'running', progress: 0 };
+  const rev = meta.rev, use = meta.opts.paper ? paper : null, mine = [...lines.values()].filter(l => l.ok || l.kind === 'grid');
+  const job = jobs[kind] = { state: 'running', progress: 0 };
   changed();
   try {
-    const r = await ask('build', [[...lines.values()].filter(l => l.ok || l.kind === 'grid'), use, info, meta.opts.width], p => { job.progress = p; changed(); });
-    const f = { ...r, name: info.name, rev, at: Date.now() };
-    await put([['font', f]]);
-    font = f;
-    job = null;
+    const args = kind === 'math' ? [mine.filter(l => l.kind === 'grid'), info, meta.opts.width] : [mine, use, info, meta.opts.width];
+    const r = await ask(kind === 'math' ? 'math' : 'build', args, p => { job.progress = p; changed(); }), f = { name: info.name, ...r, rev, at: Date.now() };
+    await put([[kind, f]]);
+    if (kind === 'math') math = f; else font = f;
+    delete jobs[kind];
   } catch (e) {
-    job = { state: 'error', progress: 0, error: e.message };
+    jobs[kind] = { state: 'error', progress: 0, error: e.message };
   }
 }
 

@@ -74,7 +74,7 @@ function reduce(c, eps) {
   return [...simplify(a, eps).map(i => a[i]).slice(0, -1), ...simplify(b, eps).map(i => b[i]).slice(0, -1)];
 }
 /** 획 묶음 -> 폰트 단위 윤곽선. (cx, base)가 원점, s는 화소당 폰트 단위. */
-function outline(strokes, f, pen, cx, oy, s) {
+export function outline(strokes, f, pen, cx, oy, s) {
   const b = bbox(...strokes), pad = (pen * .7 + 4) / f, x0 = b[0] - pad, y0 = b[1] - pad;
   const W = Math.ceil((b[2] + pad - x0) * f) + 1, H = Math.ceil((b[3] + pad - y0) * f) + 1;
   const im = blur(draw(strokes, f, x0, y0, W, H, pen), W, H), out = [];
@@ -87,6 +87,23 @@ function outline(strokes, f, pen, cx, oy, s) {
   // TrueType은 바깥 선이 시계 방향이다. 가장 큰 선이 바깥이므로 그 방향으로 전체를 맞춘다.
   if (out.length && area(out.reduce((p, q) => Math.abs(area(q)) > Math.abs(area(p)) ? q : p)) > 0) for (const q of out) q.reverse();
   return out;
+}
+
+/** 칸에 쓴 글자들 -> {cells: [[줄, 칸, 글자, 획들, 상자]], cap: 칸 높이에 대한 대문자 키} */
+export function gridCells(lines) {
+  const cells = [], caps = [];
+  for (const ln of lines) if (ln.kind === 'grid') {
+    const by = new Map(), text = [...ln.text];
+    ln.atoms.forEach((q, n) => { const l = ln.lab[n]; if (!l) return; if (!by.has(l[0])) by.set(l[0], []); by.get(l[0]).push(q); });
+    for (const [k, qs] of by) {
+      const b = bbox(...qs), cap = /[A-Z0-9]/.test(text[k]), h = ln.cells[k][3];
+      cells.push([ln, k, text[k], qs, b]);
+      if (cap) caps.push((b[3] - b[1]) / h);
+    }
+  }
+  // 칸 크기가 줄마다 다를 수 있으므로 대문자 키는 칸에 대한 비율로 잰다
+  const cap = caps.length > 4 ? median(caps) : .5;
+  return { cells, cap };
 }
 
 /** 확인을 마친 줄들 -> {letters: [{sid, ch, parts: {역할: 윤곽선}}], words: Map, style}. width: 펜 굵기(1/1000 em) */
@@ -132,18 +149,7 @@ export function collect(lines, width) {
       k = e + 1;
     }
   }
-  const cells = [], caps = [];
-  for (const ln of lines) if (ln.kind === 'grid') {
-    const by = new Map(), text = [...ln.text];
-    ln.atoms.forEach((q, n) => { const l = ln.lab[n]; if (!l) return; if (!by.has(l[0])) by.set(l[0], []); by.get(l[0]).push(q); });
-    for (const [k, qs] of by) {
-      const b = bbox(...qs), cap = /[A-Z0-9]/.test(text[k]), h = ln.cells[k][3];
-      cells.push([ln, k, text[k], qs, b]);
-      if (cap) caps.push((b[3] - b[1]) / h);
-    }
-  }
-  // 칸 크기가 줄마다 다를 수 있으므로 대문자 키는 칸에 대한 비율로 잰다
-  const cap = caps.length > 4 ? median(caps) : .5;
+  const { cells, cap } = gridCells(lines);
   for (const [ln, k, ch, qs, b] of cells) {
     const [, y, , h] = ln.cells[k], cx = (b[0] + b[2]) / 2;
     if (LOOSE.includes(ch)) {

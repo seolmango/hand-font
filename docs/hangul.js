@@ -35,7 +35,7 @@ const MORE = ['안녕하세요 반갑습니다', '그런데 말이야 있잖아'
   '좋은 아침입니다 여러분', '조금만 더 기다려 주세요', '학교에서 친구를 만났다', '고맙습니다 또 올게요'];
 const GRID = ['ABCDEFGHIJKLM', 'NOPQRSTUVWXYZ', 'abcdefghijklm', 'nopqrstuvwxyz', '0123456789', '.,?!:;\'"-~', '()[]{}<>/\\|_', '@#$%&*+=^`', 'ㅋㅎㅠㅜㅇㄴ“”‘’…·'];
 // 수식과 특수 기호(선택)
-const MATH = ['×÷±≠≈≤≥∞√∝', '∑∏∫∮∂∇∴∵∠⊥', '∈∉⊂⊃⊆∪∩∅∀∃', '→←↑↓↔⇒⇔∥', 'αβγδεζηθκλ', 'μνξπρστφψω', 'ΓΔΘΛΞΠΣΦΨΩ', '°℃₩€○□△☆♡※'];
+const MATH = ['×÷±≠≈≤≥∞√∝', '∑∏∫∮∂∇∴∵∠⊥', '∈∉⊂⊃⊆∪∩∅∀∃', '→←↑↓↔⇒⇔∥', 'αβγδεζηθκλ', 'μνξπρστφψω', 'ΓΔΘΛΞΠΣΦΨΩ', '°℃₩€○□△☆♡※', '≡≅≪≫∧∨¬⊕⊗χℏℓ'];
 const rows = (p, ts, kind, core, from = 0) => ts.map((text, n) => ({ id: p + String(n + from).padStart(2, '0'), text, kind, core }));
 export const LINES = [...rows('s', CORE, 'line', true), ...rows('g', GRID, 'grid', true), ...rows('g', MATH, 'grid', false, GRID.length), ...rows('m', MORE, 'line', false)];
 export const NEEDS = [...INITIALS.map(j => [1, j]), ...MEDIALS.map(j => [2, j]), ...FINALS.slice(1).map(j => [3, j])];
