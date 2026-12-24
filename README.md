@@ -23,9 +23,9 @@
 
 <img src="docs/img/4-sample.png" width="700" alt="새 문장을 폰트로 입력한 모습. 쓴 적 없는 글자는 주황색">
 
-## 사이트 (`docs/`)
+## 쓰는 법
 
-서버 없이 브라우저 안에서만 도는 정적 사이트입니다. 빌드 과정이 없어 `docs/` 폴더를 그대로 올리면 됩니다.
+서버 없이 브라우저 안에서만 도는 정적 사이트(`docs/`)입니다. 빌드 과정이 없어 `docs/` 폴더를 그대로 올리면 됩니다.
 GitHub Pages에서는 Settings → Pages → Deploy from a branch → `main`의 `/docs`를 고릅니다.
 
 1. **쓰기**에서 문장을 쓰면 바로 글자와 초성/중성/종성으로 나뉩니다. 틀린 곳은 고치거나 다시 씁니다
@@ -43,15 +43,15 @@ GitHub Pages에서는 Settings → Pages → Deploy from a branch → `main`의 
 - `hangul.js` 문장과 자모 뼈대 · `split.js` 획을 글자와 자모로 나누기 · `kit.js` 윤곽선과 자모 조합 · `ttf.js` 폰트 파일 쓰기
 - `store.js` 저장과 백업 · `worker.js` 뒤에서 계산 · `app.js`, `index.html` 화면 · `sw.js` 인터넷 없이 열기
 
-이 PC에서 열어 보기: `.venv\Scripts\python -m http.server 5180 --bind 127.0.0.1 -d docs` → http://localhost:5180
+## 고치고 시험하기
 
-## PC 프로그램 (`handfont/`)
+사이트에는 설치할 것이 없습니다. 아래 도구는 개발할 때만 씁니다. 시험에는 Node.js와 Python이 필요합니다.
 
-종이 양식에 쓴 글씨를 스캔해서 쓸 때 씁니다. `run.bat`을 실행하고 **종이로 쓰기**에서 양식을 받아 쓴 뒤 스캔을 올립니다.
-같은 탭의 **파일로 내보내기**로 받은 파일을 사이트의 **보관**에서 불러올 수 있습니다.
-스캔한 글씨는 `data/`에만 저장되며 저장소에 올라가지 않습니다.
+```
+py -3 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m unittest discover tests
+.venv\Scripts\python -m http.server 5180 --bind 127.0.0.1 -d docs
+```
 
-`charset.py`의 글자 목록이나 칸 배치를 바꾸면 이미 출력한 양식은 쓸 수 없습니다. 받아 쓸 문장은 `lines.py`와
-`docs/hangul.js`가 같아야 합니다(시험에서 확인합니다).
-
-시험: `.venv\Scripts\python -m unittest discover tests` (사이트 시험에는 Node.js가 필요합니다)
+받아 쓸 문장의 id와 내용은 이미 쓴 글씨와 이어지므로 바꾸지 말고 새 id로 덧붙입니다.

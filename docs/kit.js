@@ -298,7 +298,7 @@ const ALIAS = { '–': '-', '—': '-', '−': '-', '～': '~', '“': '"', '”
 const push = (o, k, v) => { if (o.has(k)) o.get(k).push(v); else o.set(k, [v]); };
 
 export class Kit {
-  /** letters: 화면에 쓴 글자, paper: PC 프로그램이 내보낸 종이 글씨 */
+  /** letters: 화면에 쓴 글자, paper: 예전 PC 프로그램이 내보낸 종이 글씨(불러오기만 지원) */
   constructor({ letters = [], words = new Map(), style = null, paper = null }) {
     this.style = { ...DEFAULT_STYLE, ...(style || paper?.style || {}) };
     this.pieces = { 1: new Map(), 2: new Map(), 3: new Map() };      // 역할 -> 자모 -> [Piece]

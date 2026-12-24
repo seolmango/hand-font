@@ -1,7 +1,7 @@
-"""정적 사이트(docs/)의 계산을 Python 쪽 정답과 견준다. Node.js가 있을 때만 돈다."""
+"""사이트(docs/)의 계산을 가짜 획의 정답, 그리고 다른 폰트 도구로 검사한다. Node.js가 필요하다."""
 import base64
+import hashlib
 import json
-import shutil
 import subprocess
 import sys
 import unittest
@@ -10,10 +10,11 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-sys.path[:0] = [str(HERE), str(HERE.parent)]
+sys.path.insert(0, str(HERE))
 from check_ttf import check
-from handfont import charset, lines
-from test_pen import cells, fake, in_cells
+from fake import FINALS, INITIALS, MEDIALS, cells, fake, in_cells, split
+
+ASCII = {chr(c) for c in range(33, 127)}
 
 
 def js(**d):
@@ -32,19 +33,35 @@ def backup(ls, paper=None):
     return json.dumps(dict(app="hand-font", v=1, lines=ls, paper=paper))
 
 
-@unittest.skipUnless(shutil.which("node"), "Node.js가 없습니다")
 class Site(unittest.TestCase):
-    def test_same_texts(self):
-        c = js(op="const")
-        self.assertEqual(c["lines"], lines.all_lines())
-        self.assertEqual([tuple(n) for n in c["needs"]], lines.needs())
-        self.assertEqual(c["ascii"], charset.ASCII)
-        self.assertEqual(set(c["common"]), {chr(k) for k in range(0xAC00, 0xD7A4) if charset.is_common(chr(k))})
+    @classmethod
+    def setUpClass(cls):
+        cls.c = js(op="const")
+
+    def test_lines_cover_everything(self):
+        """꼭 쓸 줄만 다 쓰면 모든 자모와 ASCII가 모인다. 이미 쓴 글씨가 있으니 줄의 id와 내용은 그대로여야 한다."""
+        core = [ln for ln in self.c["lines"] if ln["core"]]
+        have = {(r, j) for ln in core if ln["kind"] == "line" for c in ln["text"] if c != " " for r, j in zip((1, 2, 3), split(c)) if j}
+        need = {(1, j) for j in INITIALS} | {(2, j) for j in MEDIALS} | {(3, j) for j in FINALS[1:]}
+        self.assertEqual(have, need)
+        self.assertEqual({tuple(n) for n in self.c["needs"]}, need)
+        self.assertEqual(ASCII - {c for ln in core if ln["kind"] == "grid" for c in ln["text"]}, set())
+        self.assertEqual(len(self.c["common"]), 2350)
+        ids = json.dumps([[ln["id"], ln["text"]] for ln in self.c["lines"]], ensure_ascii=False)
+        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "7166e93cf59fb3c5")
+
+    def test_late_stroke(self):
+        """빠뜨린 획을 맨 나중에 써도 제 글자를 찾아간다."""
+        st, tag = fake("나는 글씨를 쓴다")
+        st.append(st.pop(1))
+        tag.append(tag.pop(1))
+        r = js(op="split", items=[dict(strokes=[s.tolist() for s in st], text="나는 글씨를 쓴다")])[0]
+        self.assertEqual(r["lab"][-1][0], tag[-1][0])
 
     def test_everything(self):
         """모든 줄을 쓰면 11,172자와 기호가 다 든 올바른 TTF가 나온다."""
         rng, todo, tags = np.random.default_rng(1), [], []
-        texts = [ln for ln in lines.all_lines() if ln["kind"] == "line"]
+        texts = [ln for ln in self.c["lines"] if ln["kind"] == "line"]
         for ln in texts:
             st, tag = fake(ln["text"], rng=rng)
             if ln["id"] == "s01":                    # '그래도 괜찮아'의 끝 두 글자를 이어 쓴다
@@ -59,16 +76,19 @@ class Site(unittest.TestCase):
             if tag:
                 self.assertGreater(np.mean([tuple(l) == tag[n] for l, n in zip(r["lab"], r["src"])]), .97, ln["text"])
         ls = [as_line(ln["id"], ln["text"], r) for ln, r in zip(texts, res)]
-        for n, g in enumerate(lines.GRID + lines.MATH):
+        for ln in self.c["lines"]:
+            if ln["kind"] != "grid":
+                continue
+            g = ln["text"]
             st = [s.tolist() for s in in_cells(g)]
-            ls.append(dict(id=f"g{n:02d}", text=g, kind="grid", w=1200, h=130, ok=True, cells=cells(g), atoms=st,
+            ls.append(dict(id=ln["id"], text=g, kind="grid", w=1200, h=130, ok=True, cells=cells(g), atoms=st,
                            src=list(range(len(st))), lab=[[k, 1] for k in range(len(st))]))
         b = js(op="build", file=backup(ls), info=dict(name="시험", name_en="Test Pen", version="2.5", designer="홍길동"))
         self.assertEqual(b["words"], ["찮아"])
         f, _ = check(base64.b64decode(b["ttf"]), b["words"])
         have = set(f.getBestCmap())
         self.assertEqual({chr(c) for c in range(0xAC00, 0xD7A4)} - {chr(c) for c in have}, set())
-        self.assertEqual(set(charset.ASCII + " “”‘’…·ㅋㅠ−²³⁰⁻⁺₀₁₂ⁿ" + "".join(lines.MATH)) - {chr(c) for c in have}, set())
+        self.assertEqual((ASCII | set(" “”‘’…·ㅋㅠ−²³⁰⁻⁺₀₁₂ⁿ") | {c for ln in self.c["lines"] if ln["kind"] == "grid" for c in ln["text"]}) - {chr(c) for c in have}, set())
         name = lambda i, lang: f["name"].getName(i, 3, 1, lang).toUnicode()
         self.assertEqual((name(1, 0x412), name(1, 0x409), name(5, 0x409), name(9, 0x412)), ("시험", "Test Pen", "Version 2.500", "홍길동"))
 

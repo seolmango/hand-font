@@ -1,6 +1,4 @@
+# 시험할 때만 쓴다
 numpy
-opencv-python
 fonttools
-pymupdf
-flask
 uharfbuzz

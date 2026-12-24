@@ -1,7 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    {"name": "handfont", "runtimeExecutable": ".venv/Scripts/python.exe", "runtimeArgs": ["-m", "handfont", "--no-browser", "--only-here"], "port": 5177},
     {"name": "site", "runtimeExecutable": ".venv/Scripts/python.exe", "runtimeArgs": ["-m", "http.server", "5180", "--bind", "127.0.0.1", "-d", "docs"], "port": 5180}
   ]
 }

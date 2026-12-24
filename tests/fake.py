@@ -1,96 +1,117 @@
-"""실제 필기 대신, 설치된 글꼴을 찌그러뜨려 채운 가짜 스캔본을 만든다."""
-import cv2
+"""자모 뼈대를 따라 쓴 가짜 획. 사이트의 뼈대와 따로 둔 정답이다."""
 import numpy as np
-import pymupdf
 
-from handfont import charset, template as T
-
-DPI = 300
-K = DPI / 25.4
-
-
-def _glyphs(chars, fontfile, px):
-    out = {}
-    font = pymupdf.Font(fontfile=fontfile)
-    for ch in set(chars):
-        doc = pymupdf.open()
-        page = doc.new_page(width=200, height=200)
-        tw = pymupdf.TextWriter(page.rect)
-        tw.append((50, 130), ch, font=font, fontsize=100)
-        tw.write_text(page)
-        z = px / 100
-        pm = page.get_pixmap(matrix=pymupdf.Matrix(z, z), colorspace=pymupdf.csGRAY)
-        a = np.frombuffer(pm.samples, np.uint8).reshape(pm.height, pm.stride)[:, :pm.width]
-        a = 255 - a
-        if charset.split(ch) or ch in charset.LOOSE_JAMO:     # 잉크를 가운데로
-            ys, xs = np.nonzero(a > 60)
-            if len(ys):
-                a = np.roll(a, (int(a.shape[0] / 2 - (ys.min() + ys.max()) / 2),
-                                int(a.shape[1] / 2 - (xs.min() + xs.max()) / 2)), (0, 1))
-        else:
-            xs = np.nonzero(a.max(0) > 60)[0]
-            if len(xs):
-                a = np.roll(a, int(a.shape[1] / 2 - (xs.min() + xs.max()) / 2), 1)
-                a = np.roll(a, int(a.shape[0] / 2 + .24 * T.CELL_H * K - 1.3 * px), 0)
-        out[ch] = a
-    return out
+INITIALS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+MEDIALS = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+FINALS = ["", *"ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"]
+GROUP_OF = {m: g for g, ms in {"V": "ㅏㅐㅑㅒㅓㅔㅕㅖㅣ", "H": "ㅗㅛㅜㅠㅡ", "X": "ㅘㅙㅚㅝㅞㅟㅢ"}.items() for m in ms}
 
 
-def _warp(a, rng, amount, ang=4):
-    h, w = a.shape
-    f = [cv2.resize(rng.normal(0, amount, (4, 4)).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
-         for _ in range(2)]
-    t = np.radians(rng.normal(0, ang))
-    s = rng.normal(1, .05)
-    x, y = np.meshgrid(np.arange(w) - w / 2, np.arange(h) - h / 2)
-    mx = (x * np.cos(t) + y * np.sin(t)) * s + w / 2 + f[0]
-    my = (-x * np.sin(t) + y * np.cos(t)) * s + h / 2 + f[1]
-    return cv2.remap(a, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR)
+def split(ch):
+    n = ord(ch) - 0xAC00
+    return INITIALS[n // 588], MEDIALS[n % 588 // 28], FINALS[n % 28]
 
 
-def pages(fontfile, seed=0, photo=True, ink=(70, 35, 30), size_mm=13):
-    rng = np.random.default_rng(seed)
-    doc = pymupdf.open(stream=T.build())
-    g = _glyphs("".join(c for _, c in charset.cells()), fontfile, size_mm * K)
-    small = _glyphs("".join(charset.FREE_LINES).replace(" ", ""), fontfile, 8.5 * K)
+def _circle(cx=.5, cy=.5, rx=.5, ry=.5):
+    t = np.linspace(0, 2 * np.pi, 17)
+    return [(cx + rx * np.cos(a), cy + ry * np.sin(a)) for a in t]
+
+
+_C = {
+    "ㄱ": [[(0, 0), (1, 0), (.85, 1)]],
+    "ㄴ": [[(0, 0), (0, 1), (1, 1)]],
+    "ㄷ": [[(1, 0), (0, 0), (0, 1), (1, 1)]],
+    "ㄹ": [[(0, 0), (1, 0), (1, .5), (0, .5), (0, 1), (1, 1)]],
+    "ㅁ": [[(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]],
+    "ㅂ": [[(0, 0), (0, 1), (1, 1), (1, 0)], [(0, .5), (1, .5)]],
+    "ㅅ": [[(.5, 0), (0, 1)], [(.45, .35), (1, 1)]],
+    "ㅇ": [_circle()],
+    "ㅈ": [[(0, 0), (1, 0)], [(.55, 0), (0, 1)], [(.45, .45), (1, 1)]],
+    "ㅊ": [[(.35, 0), (.65, 0)], [(0, .25), (1, .25)], [(.55, .25), (0, 1)], [(.45, .6), (1, 1)]],
+    "ㅋ": [[(0, 0), (1, 0), (.85, 1)], [(0, .5), (.95, .5)]],
+    "ㅌ": [[(1, 0), (0, 0), (0, 1), (1, 1)], [(0, .5), (1, .5)]],
+    "ㅍ": [[(0, 0), (1, 0)], [(.3, 0), (.3, 1)], [(.7, 0), (.7, 1)], [(0, 1), (1, 1)]],
+    "ㅎ": [[(.35, 0), (.65, 0)], [(0, .25), (1, .25)], _circle(.5, .7, .35, .3)],
+}
+PAIRS = {"ㄲ": "ㄱㄱ", "ㄸ": "ㄷㄷ", "ㅃ": "ㅂㅂ", "ㅆ": "ㅅㅅ", "ㅉ": "ㅈㅈ", "ㄳ": "ㄱㅅ", "ㄵ": "ㄴㅈ",
+         "ㄶ": "ㄴㅎ", "ㄺ": "ㄹㄱ", "ㄻ": "ㄹㅁ", "ㄼ": "ㄹㅂ", "ㄽ": "ㄹㅅ", "ㄾ": "ㄹㅌ", "ㄿ": "ㄹㅍ",
+         "ㅀ": "ㄹㅎ", "ㅄ": "ㅂㅅ"}
+_V = {
+    "ㅏ": [[(0, 0), (0, 1)], [(0, .5), (1, .5)]],
+    "ㅑ": [[(0, 0), (0, 1)], [(0, .35), (1, .35)], [(0, .65), (1, .65)]],
+    "ㅓ": [[(1, 0), (1, 1)], [(0, .5), (1, .5)]],
+    "ㅕ": [[(1, 0), (1, 1)], [(0, .35), (1, .35)], [(0, .65), (1, .65)]],
+    "ㅣ": [[(.8, 0), (.8, 1)]],
+    "ㅐ": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, .5), (1, .5)]],
+    "ㅒ": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, .35), (1, .35)], [(0, .65), (1, .65)]],
+    "ㅔ": [[(.5, 0), (.5, 1)], [(1, 0), (1, 1)], [(0, .5), (.5, .5)]],
+    "ㅖ": [[(.5, 0), (.5, 1)], [(1, 0), (1, 1)], [(0, .35), (.5, .35)], [(0, .65), (.5, .65)]],
+    "ㅗ": [[(.5, 0), (.5, 1)], [(0, 1), (1, 1)]],
+    "ㅛ": [[(.3, 0), (.3, 1)], [(.7, 0), (.7, 1)], [(0, 1), (1, 1)]],
+    "ㅜ": [[(0, 0), (1, 0)], [(.5, 0), (.5, 1)]],
+    "ㅠ": [[(0, 0), (1, 0)], [(.3, 0), (.3, 1)], [(.7, 0), (.7, 1)]],
+    "ㅡ": [[(0, .3), (1, .3)]],
+}
+MIXED = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅚ": "ㅗㅣ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ", "ㅟ": "ㅜㅣ", "ㅢ": "ㅡㅣ"}
+
+
+def _parts(ch, vx, hy, fy):
+    """(역할, 획, 상자) 목록. vx: 세로모음 시작, hy: 가로모음 시작, fy: 받침 시작."""
+    i, m, f = split(ch)
+    g = GROUP_OF[m]
+    bot = fy - .07 if f else 1.
     out = []
-    for pn, items in enumerate(charset.pages()):
-        pm = doc[pn].get_pixmap(dpi=DPI)
-        im = np.frombuffer(pm.samples, np.uint8).reshape(pm.height, pm.width, 3)[:, :, ::-1].astype(np.float32)
 
-        def stamp(a, cx, cy):
-            h, w = a.shape
-            x, y = int(cx - w / 2), int(cy - h / 2)
-            y0, x0 = max(0, -y), max(0, -x)
-            reg = im[y + y0:y + h, x + x0:x + w]
-            m = (a[y0:y0 + reg.shape[0], x0:x0 + reg.shape[1], None] / 255.)
-            reg[:] = reg * (1 - m) + np.array(ink, np.float32) * m
+    def cons(role, j, box):
+        x0, y0, x1, y1 = box
+        if j in PAIRS:
+            mid = (x0 + x1) / 2
+            gap = (x1 - x0) * .06
+            out.append((role, _C[PAIRS[j][0]], (x0, y0, mid - gap, y1)))
+            out.append((role, _C[PAIRS[j][1]], (mid + gap, y0, x1, y1)))
+        else:
+            out.append((role, _C[j], box))
 
-        for n, (_, ch) in enumerate(items):
-            x, y, w, h = T.cell_rect(n)
-            a = _warp(g[ch], rng, 3.2)
-            stamp(a, (x + w / 2 + rng.normal(0, .5)) * K, (y + h * .47 + rng.normal(0, .4)) * K)
-        if pn == len(charset.pages()) - 1:
-            for i, line in enumerate(charset.FREE_LINES):
-                x, y, w, h = T.free_rect(len(items), i)
-                cx, cy = x + 7 + rng.normal(0, 1.5), y + 8
-                slope = .035 + rng.normal(0, .01)
-                for ch in line:
-                    if ch == " ":
-                        cx += 3.2 + rng.normal(0, .5)
-                        continue
-                    stamp(_warp(small[ch], rng, 2), (cx + 3) * K, (cy + slope * (cx - x) + rng.normal(0, .35)) * K)
-                    cx += 7 + rng.normal(0, .3)
-        im = im.clip(0, 255).astype(np.uint8)
-        if photo:
-            H, W = im.shape[:2]
-            j = lambda: rng.uniform(-50, 50)
-            src = np.float32([(0, 0), (W, 0), (W, H), (0, H)])
-            dst = np.float32([(120 + j(), 120 + j()), (W + 60 + j(), 110 + j()),
-                              (W + 80 + j(), H + 90 + j()), (90 + j(), H + 100 + j())])
-            im = cv2.warpPerspective(im, cv2.getPerspectiveTransform(src, dst), (W + 200, H + 200),
-                                     borderValue=(90, 110, 120))
-            shade = np.linspace(1, .72, im.shape[1])[None, :, None] * np.linspace(.95, 1, im.shape[0])[:, None, None]
-            im = (im * shade + rng.normal(0, 4, im.shape)).clip(0, 255).astype(np.uint8)
-        out.append(im)
+    hb = hy * bot
+    if g == "V":
+        cons(1, i, (0, .08 * bot, vx - .1, bot * .9))
+        out.append((2, _V[m], (vx, 0, 1, bot)))
+    elif g == "H":
+        cons(1, i, (.15, 0, .85, hb - .06))
+        out.append((2, _V[m], (0, hb, 1, bot)))
+    else:
+        a, b = MIXED[m]
+        cons(1, i, (.08, 0, vx - .15, hb - .06))
+        out.append((2, _V[a], (0, hb, vx - .05, bot * .95)))
+        out.append((2, _V[b], (vx, 0, 1, bot)))
+    if f:
+        cons(3, f, (.2, fy, .9, 1))
     return out
+
+
+def fake(text, scale=60., rng=None):
+    """자모 뼈대를 그대로 따라 쓴 획. 정답은 (획마다 (글자, 역할))."""
+    rng = rng or np.random.default_rng(0)
+    x, k, st, tag = 20., -1, [], []
+    for c in text:
+        if c == " ":
+            x += .6 * scale
+            continue
+        k += 1
+        for role, poly, (x0, y0, x1, y1) in _parts(c, .66, .55, .62):
+            for s in poly:
+                p = np.array(s, float) * (x1 - x0, y1 - y0) + (x0, y0)
+                p = np.concatenate([a + (b - a) * np.linspace(0, 1, 9)[:, None] for a, b in zip(p, p[1:])])
+                p = p * (.8 * scale, scale) + (x, 40) + rng.normal(0, .3, p.shape)
+                st.append(np.concatenate([p, np.full((len(p), 1), .5)], 1))
+                tag.append((k, role))
+        x += .95 * scale
+    return st, tag
+
+
+def cells(text):
+    return [[10 + n * 90, 20, 84, 90] for n in range(len(text))]
+
+
+def in_cells(text):
+    return [np.array([[x + 20, y + 15, .5], [x + 20, y + 60, .5], [x + 50, y + 60, .5]]) for x, y, _, _ in cells(text)]
