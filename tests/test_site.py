@@ -53,7 +53,11 @@ class Site(unittest.TestCase):
         self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "869dcefc3e05e812")
         marks = [c for ln in self.c["lines"] if ln["kind"] == "grid" and not ln["core"] for c in ln["text"]]
         self.assertEqual(len(marks), len(set(marks)))
-        guide = set(TTFont(HERE.parent / "docs/guide.woff").getBestCmap())      # 견본 글꼴에 없는 것은 기기 글꼴에 흔한 기호뿐이다
+        f = TTFont(HERE.parent / "docs/guide.woff")
+        guide = set(f.getBestCmap())                  # 견본 글꼴에 없는 것은 기기 글꼴에 흔한 기호뿐이다
+        # 원본 STIX 글꼴은 ⋒와 ⋓가 뒤바뀌어 있다. ⋒는 ∩처럼 위가 둥글어서 점이 위쪽에 몰린다
+        up = lambda c: (lambda ys: sum(ys) / len(ys) - (min(ys) + max(ys)) / 2)([y for _, y in f["glyf"][f.getBestCmap()[ord(c)]].getCoordinates(f["glyf"])[0]])
+        self.assertTrue(up("∩") > 0 > up("∪") and up("⋒") > 0 > up("⋓"))
         self.assertEqual({c for c in marks if ord(c) not in guide}, set("₩℃℉☏☜☞♬✔✕✗〈〉《》「」『』【】〔〕"))
 
     def test_late_stroke(self):
