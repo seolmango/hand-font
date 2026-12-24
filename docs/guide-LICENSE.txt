@@ -1,5 +1,5 @@
 guide.woff(Guide Symbols)는 쓰기 화면의 견본에 쓰는 글자만 남기고 이름을 바꾼 STIXGeneral입니다.
-guide.woff is a renamed subset of STIXGeneral, used only to show sample symbols on the writing screen.
+guide.woff is a renamed subset of STIXGeneral, used only to show sample symbols on the writing screen. The swapped glyphs of U+22D2 and U+22D3 are corrected.
 
 STIX Font License begins below.
 

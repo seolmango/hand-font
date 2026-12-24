@@ -50,7 +50,7 @@ class Site(unittest.TestCase):
         self.assertEqual(ASCII - {c for ln in core if ln["kind"] == "grid" for c in ln["text"]}, set())
         self.assertEqual(len(self.c["common"]), 2350)
         ids = json.dumps([[ln["id"], ln["text"]] for ln in self.c["lines"]], ensure_ascii=False)
-        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "331c4fa9c47aa009")
+        self.assertEqual(hashlib.sha256(ids.encode()).hexdigest()[:16], "869dcefc3e05e812")
         marks = [c for ln in self.c["lines"] if ln["kind"] == "grid" and not ln["core"] for c in ln["text"]]
         self.assertEqual(len(marks), len(set(marks)))
         guide = set(TTFont(HERE.parent / "docs/guide.woff").getBestCmap())      # 견본 글꼴에 없는 것은 기기 글꼴에 흔한 기호뿐이다

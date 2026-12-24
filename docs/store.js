@@ -29,7 +29,7 @@ export async function open() {
   const s = db.transaction('kv').objectStore('kv'), [keys, vals] = await Promise.all([wait(s.getAllKeys()), wait(s.getAll())]);
   meta = fresh();
   keys.forEach((k, i) => {
-    if (k.startsWith('line:') && BY.has(k.slice(5))) lines.set(k.slice(5), vals[i]);
+    if (k.startsWith('line:') && BY.has(k.slice(5))) lines.set(k.slice(5), { ...vals[i], text: BY.get(k.slice(5)).text });
     else if (k.startsWith('draft:')) drafts.set(k.slice(6), vals[i]);
     else if (k === 'meta') meta = { ...meta, ...vals[i] };
     else if (k === 'paper') paper = vals[i];
